@@ -116,5 +116,38 @@ public class Group {
 
 
     // BUSINESS LOGIC
-    // -- TO DO --
+
+    // Checks whether the group can accept another participant.
+    public boolean hasAvailableSeat(int currentParticipants) {
+        return currentParticipants >= 0
+                && currentParticipants < maxCapacity;
+    }
+
+    // Checks whether the group is active and has not ended.
+    public boolean isJoinable(
+            int currentParticipants,
+            LocalDateTime currentTime) {
+
+        return status == GroupStatus.ACTIVE
+                && meetingDateTime.isAfter(currentTime)
+                && hasAvailableSeat(currentParticipants);
+    }
+
+    // Update the study group's information.
+    public void updateDetails(
+            String courseTopic,
+            LocalDateTime meetingDateTime,
+            String location,
+            int maxCapacity) {
+
+        setCourseTopic(courseTopic);
+        setMeetingDateTime(meetingDateTime);
+        setLocation(location);
+        setMaxCapacity(maxCapacity);
+    }
+
+    // Cancel the study group
+    public void cancel() {
+        this.status = GroupStatus.CANCELLED;
+    }
 }
