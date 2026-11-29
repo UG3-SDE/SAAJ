@@ -118,7 +118,18 @@ public class Club {
         }
         return memberIds.remove(studentId);
     }
-    
+
+    // Updates the club's name and description when requested by an assigned leader (US-05 AC1, AC2).
+    public void updateDetails(int requesterId, String newName, String newDescription) {
+        if (!isLeader(requesterId)) {
+            throw new SecurityException("Only an assigned leader can edit this club.");
+        }
+        validateName(newName);
+        validateDescription(newDescription);
+        this.name = newName.trim();
+        this.description = newDescription.trim();
+    }
+
     // Validates that the club name is non-empty and within length limits.
     private void validateName(String value) {
         if (value == null || value.isBlank() || value.trim().length() > MAX_NAME_LENGTH) {
