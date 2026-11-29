@@ -1,0 +1,61 @@
+import java.util.HashSet;
+import java.util.Set;
+
+/*
+  Represents a university campus club in UKH Connect.
+  Related requirements: US-03, US-04, US-05, US-13.
+ */
+public class Club {
+
+    public static final int MIN_ID = 1;
+    public static final int MAX_NAME_LENGTH = 100;
+    public static final int MAX_DESCRIPTION_LENGTH = 500;
+
+    private final int clubId;
+    private String name;
+    private String category;
+    private String description;
+    private boolean isArchived;
+    private final Set<Integer> leaderIds;
+    private final Set<Integer> memberIds;
+
+    // Creates a new active university club.
+     public Club(int clubId, String name, String category, String description) {
+        if (clubId < MIN_ID) {
+            throw new IllegalArgumentException("Club ID must be positive.");
+        }
+        validateName(name);
+        validateCategory(category);
+        validateDescription(description);
+
+        this.clubId = clubId;
+        this.name = name.trim();
+        this.category = category.trim();
+        this.description = description.trim();
+        this.isArchived = false;
+        this.leaderIds = new HashSet<>();
+        this.memberIds = new HashSet<>();
+    }
+
+    // Validates that the club name is non-empty and within length limits.
+    private void validateName(String value) {
+        if (value == null || value.isBlank() || value.trim().length() > MAX_NAME_LENGTH) {
+            throw new IllegalArgumentException("Club name is invalid.");
+        }
+    }
+
+    // Validates that the club category is not empty. 
+    private void validateCategory(String value) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("Club category cannot be empty.");
+        }
+    }
+
+    
+     // Validates that the club description is non-null and within length limits.
+    private void validateDescription(String value) {
+        if (value == null || value.trim().length() > MAX_DESCRIPTION_LENGTH) {
+            throw new IllegalArgumentException("Club description is invalid.");
+        }
+    }
+}
