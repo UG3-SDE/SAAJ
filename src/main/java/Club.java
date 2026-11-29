@@ -129,6 +129,11 @@ public class Club {
         this.name = newName.trim();
         this.description = newDescription.trim();
     }
+    
+    // Archives the club so it is excluded from active discovery and joins (US-03 AC2, US-13 AC1).
+    public void archive() {
+        this.isArchived = true;
+    }
 
     // Validates that the club name is non-empty and within length limits.
     private void validateName(String value) {
