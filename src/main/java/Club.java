@@ -37,6 +37,7 @@ public class Club {
         this.leaderIds = new HashSet<>();
         this.memberIds = new HashSet<>();
     }
+    
     // Returns the unique club ID.
     public int getClubId() {
         return clubId;
@@ -72,6 +73,25 @@ public class Club {
         return Collections.unmodifiableSet(leaderIds);
     }
 
+    // Checks whether the given student is an assigned leader of this club.
+    public boolean isLeader(int studentId) {
+        return leaderIds.contains(studentId);
+    }
+
+    // Assigns a student as a leader of an active club (US-13 AC1).
+    public void assignLeader(int studentId) {
+        if (isArchived || studentId < MIN_ID) {
+            throw new IllegalStateException("Cannot assign a leader to an archived club or invalid ID.");
+        }
+        memberIds.add(studentId);
+        leaderIds.add(studentId);
+    }
+
+    //Removes a student's leadership assignment for this club (US-13 AC1).
+    public void removeLeader(int studentId) {
+        leaderIds.remove(studentId);
+    }
+
     // Validates that the club name is non-empty and within length limits.
     private void validateName(String value) {
         if (value == null || value.isBlank() || value.trim().length() > MAX_NAME_LENGTH) {
@@ -86,7 +106,6 @@ public class Club {
         }
     }
 
-    
      // Validates that the club description is non-null and within length limits.
     private void validateDescription(String value) {
         if (value == null || value.trim().length() > MAX_DESCRIPTION_LENGTH) {
