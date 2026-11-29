@@ -37,7 +37,7 @@ public class Club {
         this.leaderIds = new HashSet<>();
         this.memberIds = new HashSet<>();
     }
-    
+
     // Returns the unique club ID.
     public int getClubId() {
         return clubId;
@@ -91,7 +91,23 @@ public class Club {
     public void removeLeader(int studentId) {
         leaderIds.remove(studentId);
     }
+    
+    // Checks whether the given student is currently a member of this club.
+    public boolean isMember(int studentId) {
+        return memberIds.contains(studentId);
+    }
 
+    /*
+      Adds a student to an active club (US-04 AC1, AC3).
+      Rejects invalid IDs, archived clubs, and duplicate memberships.
+     */
+    public boolean addMember(int studentId) {
+        if (isArchived || studentId < MIN_ID) {
+            return false;
+        }
+        return memberIds.add(studentId);
+    }
+    
     // Validates that the club name is non-empty and within length limits.
     private void validateName(String value) {
         if (value == null || value.isBlank() || value.trim().length() > MAX_NAME_LENGTH) {
