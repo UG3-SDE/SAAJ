@@ -91,7 +91,7 @@ public class Club {
     public void removeLeader(int studentId) {
         leaderIds.remove(studentId);
     }
-    
+
     // Checks whether the given student is currently a member of this club.
     public boolean isMember(int studentId) {
         return memberIds.contains(studentId);
@@ -106,6 +106,17 @@ public class Club {
             return false;
         }
         return memberIds.add(studentId);
+    }
+
+    /*
+      Removes an ordinary member from the club (US-04 AC2, AC4).
+      Blocks assigned leaders from leaving until leadership is removed.
+     */
+    public boolean removeMember(int studentId) {
+        if (isLeader(studentId)) {
+            throw new IllegalStateException("Assigned club leaders cannot leave before reassignment.");
+        }
+        return memberIds.remove(studentId);
     }
     
     // Validates that the club name is non-empty and within length limits.
