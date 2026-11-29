@@ -12,15 +12,20 @@ public class Group {
     private Long clubId;
     private GroupStatus status;
 
-    
+    // Constructor
     public Group(
-            String courseTopic,
-            LocalDateTime meetingDateTime,
-            String venue,
-            int maxCapacity,
-            Long organizerId,
-            Long clubId,
-            GroupStatus status) {
+        String courseTopic,
+        LocalDateTime meetingDateTime,
+        String venue,
+        int maxCapacity,
+        Long organizerId,
+        Long clubId,
+        GroupStatus status) {
+
+        setCourseTopic(courseTopic);
+        setMeetingDateTime(meetingDateTime);
+        setVenue(venue);
+        setMaxCapacity(maxCapacity);
 
         this.organizerId = Objects.requireNonNull(
             organizerId, "Organizer ID cannot be null");
@@ -96,7 +101,7 @@ public class Group {
                 meetingDateTime, "Meeting date and time cannot be null");
     }
 
-    public void setLocation(String venue) {
+    public void setVenue(String venue) {
         if (venue == null || venue.isBlank()) {
             throw new IllegalArgumentException(
                     "Venue cannot be empty");
@@ -142,7 +147,7 @@ public class Group {
 
         setCourseTopic(courseTopic);
         setMeetingDateTime(meetingDateTime);
-        setLocation(location);
+        setVenue(venue);
         setMaxCapacity(maxCapacity);
     }
 
