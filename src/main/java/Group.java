@@ -142,7 +142,7 @@ public class Group {
     public void updateDetails(
             String courseTopic,
             LocalDateTime meetingDateTime,
-            String location,
+            String venue,
             int maxCapacity) {
 
         setCourseTopic(courseTopic);
