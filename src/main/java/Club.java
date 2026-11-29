@@ -1,3 +1,4 @@
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -35,6 +36,40 @@ public class Club {
         this.isArchived = false;
         this.leaderIds = new HashSet<>();
         this.memberIds = new HashSet<>();
+    }
+    // Returns the unique club ID.
+    public int getClubId() {
+        return clubId;
+    }
+
+    // Returns the club name.
+    public String getName() {
+        return name;
+    }
+
+    // Returns the club category (Movie, Engineering, Sports, Medical).
+    public String getCategory() {
+        return category;
+    }
+
+    // Returns the club description.
+    public String getDescription() {
+        return description;
+    }
+
+    // Returns true if the club has been archived by an administrator.
+    public boolean isArchived() {
+        return isArchived;
+    }
+
+    // Returns the current number of club members.
+    public int getMemberCount() {
+        return memberIds.size();
+    }
+
+    // Returns an unmodifiable set of assigned leader student IDs.
+    public Set<Integer> getLeaderIds() {
+        return Collections.unmodifiableSet(leaderIds);
     }
 
     // Validates that the club name is non-empty and within length limits.
