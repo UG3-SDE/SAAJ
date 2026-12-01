@@ -1,43 +1,33 @@
-
+import java.util.Objects;
 
 public class MembershipService {
+    private final ClubRepository clubs;
 
-    
-    public boolean joinClub(int studentId, Club club) {
-
-        if (studentId <= 0 || club == null) {
-            return false;
-        }
-
-        if (club.isMember(studentId)) {
-            return false;
-        }
-
-        return club.addMember(studentId);
+    public MembershipService(ClubRepository clubs) {
+        this.clubs = Objects.requireNonNull(clubs);
     }
 
-    
-    public boolean leaveClub(int studentId, Club club) {
-
-        if (studentId <= 0 || club == null) {
+    public boolean joinClub(Long studentId, Club club) {
+        if (studentId == null || studentId <= 0 || club == null) {
             return false;
         }
-
-        if (!club.isMember(studentId)) {
-            return false;
-        }
-
-        return club.removeMember(studentId);
+        return clubs.tryAddUniqueMembership(studentId, club.getClubId())
+                == ClubRepository.JoinStatus.ADDED;
     }
 
-    
-    public boolean isMember(int studentId, Club club) {
-
-        if (studentId <= 0 || club == null) {
+    public boolean leaveClub(Long studentId, Club club) {
+        if (studentId == null || studentId <= 0 || club == null) {
             return false;
         }
+        return clubs.removeMembership(studentId, club.getClubId());
+    }
 
-        return club.isMember(studentId);
+    public boolean isMember(Long studentId, Club club) {
+        if (studentId == null || studentId <= 0 || club == null) {
+            return false;
+        }
+        return clubs.findById(club.getClubId())
+                .map(savedClub -> savedClub.isMember(studentId))
+                .orElse(false);
     }
 }
-
