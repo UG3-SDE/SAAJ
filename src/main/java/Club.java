@@ -1,4 +1,3 @@
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
@@ -8,24 +7,26 @@ import java.util.Set;
  */
 public class Club {
 
+    public static final long MIN_ID = 1L;
     public static final int MAX_NAME_LENGTH = 100;
+    public static final int MAX_CATEGORY_LENGTH = 50;
     public static final int MAX_DESCRIPTION_LENGTH = 500;
 
-    private final String clubId;
+    private final Long clubId;
     private String name;
     private String category;
     private String description;
-    private boolean isArchived;
-    private final Set<String> leaderIds;
-    private final Set<String> memberIds;
+    private boolean archived;
+    private final Set<Long> leaderIds;
+    private final Set<Long> memberIds;
 
-    public Club(String clubId, String name, String category, String description) {
+    public Club(Long clubId, String name, String category, String description) {
         if (isInvalidId(clubId)) {
-            throw new IllegalArgumentException("Club ID cannot be empty.");
+            throw new IllegalArgumentException("Club ID must be a positive number.");
         }
 
-        this.clubId = clubId.trim();
-        this.isArchived = false;
+        this.clubId = clubId;
+        this.archived = false;
         this.leaderIds = new HashSet<>();
         this.memberIds = new HashSet<>();
 
@@ -34,7 +35,7 @@ public class Club {
         setDescription(description);
     }
 
-    public String getClubId() {
+    public Long getClubId() {
         return clubId;
     }
 
@@ -51,19 +52,19 @@ public class Club {
     }
 
     public boolean isArchived() {
-        return isArchived;
+        return archived;
     }
 
     public int getMemberCount() {
         return memberIds.size();
     }
 
-    public Set<String> getLeaderIds() {
-        return Collections.unmodifiableSet(leaderIds);
+    public Set<Long> getLeaderIds() {
+        return Set.copyOf(leaderIds);
     }
 
-    public Set<String> getMemberIds() {
-        return Collections.unmodifiableSet(memberIds);
+    public Set<Long> getMemberIds() {
+        return Set.copyOf(memberIds);
     }
 
     public void setName(String name) {
@@ -82,49 +83,49 @@ public class Club {
     }
 
     public void setArchived(boolean archived) {
-        this.isArchived = archived;
+        this.archived = archived;
     }
 
-    public boolean isLeader(String studentId) {
+    public boolean isLeader(Long studentId) {
         if (isInvalidId(studentId)) {
             return false;
         }
-        return leaderIds.contains(studentId.trim());
+        return leaderIds.contains(studentId);
     }
 
-    public void assignLeader(String studentId) {
-        if (isArchived) {
+    public boolean assignLeader(Long studentId) {
+        if (archived) {
             throw new IllegalStateException("Cannot assign a leader to an archived club.");
         }
         if (isInvalidId(studentId)) {
-            throw new IllegalArgumentException("Student ID cannot be empty.");
+            throw new IllegalArgumentException("Student ID must be a positive number.");
         }
-        String normalizedId = studentId.trim();
-        memberIds.add(normalizedId);
-        leaderIds.add(normalizedId);
+        memberIds.add(studentId);
+        return leaderIds.add(studentId);
     }
 
-    public void removeLeader(String studentId) {
-        if (!isInvalidId(studentId)) {
-            leaderIds.remove(studentId.trim());
-        }
-    }
-
-    public boolean isMember(String studentId) {
+    public boolean removeLeader(Long studentId) {
         if (isInvalidId(studentId)) {
             return false;
         }
-        return memberIds.contains(studentId.trim());
+        return leaderIds.remove(studentId);
     }
 
-    public boolean addMember(String studentId) {
-        if (isArchived || isInvalidId(studentId)) {
+    public boolean isMember(Long studentId) {
+        if (isInvalidId(studentId)) {
             return false;
         }
-        return memberIds.add(studentId.trim());
+        return memberIds.contains(studentId);
     }
 
-    public boolean removeMember(String studentId) {
+    public boolean addMember(Long studentId) {
+        if (archived || isInvalidId(studentId)) {
+            return false;
+        }
+        return memberIds.add(studentId);
+    }
+
+    public boolean removeMember(Long studentId) {
         if (isInvalidId(studentId)) {
             return false;
         }
@@ -132,10 +133,13 @@ public class Club {
         if (isLeader(studentId)) {
             throw new IllegalStateException("Assigned club leaders cannot leave before reassignment.");
         }
-        return memberIds.remove(studentId.trim());
+        return memberIds.remove(studentId);
     }
 
-    public void updateDetails(String requesterId, String newName, String newDescription) {
+    public void updateDetails(Long requesterId, String newName, String newDescription) {
+        if (archived) {
+            throw new IllegalStateException("Cannot edit an archived club.");
+        }
         if (!isLeader(requesterId)) {
             throw new SecurityException("Only an assigned leader can edit this club.");
         }
@@ -146,11 +150,11 @@ public class Club {
     }
 
     public void archive() {
-        this.isArchived = true;
+        this.archived = true;
     }
 
-    private boolean isInvalidId(String id) {
-        return id == null || id.isBlank();
+    private boolean isInvalidId(Long id) {
+        return id == null || id < MIN_ID;
     }
 
     private void validateName(String value) {
@@ -160,13 +164,13 @@ public class Club {
     }
 
     private void validateCategory(String value) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("Club category cannot be empty.");
+        if (value == null || value.isBlank() || value.trim().length() > MAX_CATEGORY_LENGTH) {
+            throw new IllegalArgumentException("Club category is invalid.");
         }
     }
 
     private void validateDescription(String value) {
-        if (value == null || value.trim().length() > MAX_DESCRIPTION_LENGTH) {
+        if (value == null || value.isBlank() || value.trim().length() > MAX_DESCRIPTION_LENGTH) {
             throw new IllegalArgumentException("Club description is invalid.");
         }
     }
@@ -186,5 +190,14 @@ public class Club {
     @Override
     public int hashCode() {
         return Objects.hash(clubId);
+    }
+
+    @Override
+    public String toString() {
+        return "Club{clubId=" + clubId
+                + ", name='" + name + '\''
+                + ", category='" + category + '\''
+                + ", archived=" + archived
+                + ", memberCount=" + memberIds.size() + '}';
     }
 }
