@@ -1,4 +1,3 @@
-
 import java.time.LocalDateTime;
 
 /**
@@ -8,8 +7,8 @@ import java.time.LocalDateTime;
 public class Announcement {
 
   // Attributes
-  private final int announcementId;
-  private final int clubId;
+  private final Long announcementId;
+  private final Long clubId;
   private String title;
   private String body;
   private final LocalDateTime createdAt;
@@ -17,10 +16,11 @@ public class Announcement {
   /**
    * Creates a new club announcement.
    */
-  public Announcement(int announcementId, int clubId,
+  public Announcement(Long announcementId, Long clubId,
       String title, String body) {
 
-    if (announcementId <= 0 || clubId <= 0) {
+    if (announcementId == null || announcementId <= 0
+        || clubId == null || clubId <= 0) {
       throw new IllegalArgumentException(
           "IDs must be positive.");
     }
@@ -37,14 +37,14 @@ public class Announcement {
   /**
    * Returns the announcement ID.
    */
-  public int getAnnouncementId() {
+  public Long getAnnouncementId() {
     return announcementId;
   }
 
   /**
    * Returns the club ID.
    */
-  public int getClubId() {
+  public Long getClubId() {
     return clubId;
   }
 
@@ -88,7 +88,6 @@ public class Announcement {
 
     if (title == null || title.isBlank()
         || body == null || body.isBlank()) {
-
       throw new IllegalArgumentException(
           "Title and body cannot be empty.");
     }
