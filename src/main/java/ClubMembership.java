@@ -1,44 +1,43 @@
 import java.time.LocalDateTime;
-import java.util.Objects;
 
 public class ClubMembership {
+    private final Long membershipId;
+    private final Long studentId;
+    private final Long clubId;
+    private final LocalDateTime joinedAt;
 
-    private int membershipId;
-    private int studentId;
-    private int clubId;
-    private LocalDateTime joinedAt;
-
-    public ClubMembership(int membershipId, int studentId, int clubId,
-                      LocalDateTime joinedAt) {
-    if (membershipId <= 0 || studentId <= 0 || clubId <= 0) {
-        throw new IllegalArgumentException("IDs must be positive");
+    public ClubMembership(Long membershipId, Long studentId, Long clubId,
+        LocalDateTime joinedAt) {
+        if (membershipId == null || membershipId <= 0 ||
+            studentId == null || studentId <= 0 ||
+            clubId == null || clubId <= 0) {
+            throw new IllegalArgumentException("IDs must be positive.");
+        }
+        
+        if (joinedAt == null) {
+            throw new IllegalArgumentException("Join date is required.");
+        }
+        
+        this.membershipId = membershipId;
+        this.studentId = studentId;
+        this.clubId = clubId;
+        this.joinedAt = joinedAt;
     }
 
-    if (joinedAt == null) {
-        throw new IllegalArgumentException("Join date cannot be null");
+    public Long getMembershipId() {
+        return membershipId;
     }
-
-    this.membershipId = membershipId;
-    this.studentId = studentId;
-    this.clubId = clubId;
-    this.joinedAt = joinedAt;
-}
-}
-
-public int getMembershipId() {
-    return membershipId;
-}
-
-public int getStudentId() {
-    return studentId;
-}
-
-public int getClubId() {
-    return clubId;
-}
-
-public LocalDateTime getJoinedAt() {
-    return joinedAt;
-}
-
+    
+    public Long getStudentId() {
+        return studentId;
+    }
+    
+    public Long getClubId() {
+        return clubId;
+    }
+    
+    public LocalDateTime getJoinedAt() {
+        return joinedAt;
+    }
+    
 }
