@@ -1,5 +1,6 @@
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -22,17 +23,15 @@ public class Club {
         if (isInvalidId(clubId)) {
             throw new IllegalArgumentException("Club ID cannot be empty.");
         }
-        validateName(name);
-        validateCategory(category);
-        validateDescription(description);
 
         this.clubId = clubId.trim();
-        this.name = name.trim();
-        this.category = category.trim();
-        this.description = description.trim();
         this.isArchived = false;
         this.leaderIds = new HashSet<>();
         this.memberIds = new HashSet<>();
+
+        setName(name);
+        setCategory(category);
+        setDescription(description);
     }
 
     public String getClubId() {
@@ -61,6 +60,29 @@ public class Club {
 
     public Set<String> getLeaderIds() {
         return Collections.unmodifiableSet(leaderIds);
+    }
+
+    public Set<String> getMemberIds() {
+        return Collections.unmodifiableSet(memberIds);
+    }
+
+    public void setName(String name) {
+        validateName(name);
+        this.name = name.trim();
+    }
+
+    public void setCategory(String category) {
+        validateCategory(category);
+        this.category = category.trim();
+    }
+
+    public void setDescription(String description) {
+        validateDescription(description);
+        this.description = description.trim();
+    }
+
+    public void setArchived(boolean archived) {
+        this.isArchived = archived;
     }
 
     public boolean isLeader(String studentId) {
@@ -119,8 +141,8 @@ public class Club {
         }
         validateName(newName);
         validateDescription(newDescription);
-        this.name = newName.trim();
-        this.description = newDescription.trim();
+        setName(newName);
+        setDescription(newDescription);
     }
 
     public void archive() {
@@ -147,5 +169,22 @@ public class Club {
         if (value == null || value.trim().length() > MAX_DESCRIPTION_LENGTH) {
             throw new IllegalArgumentException("Club description is invalid.");
         }
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) {
+            return true;
+        }
+        if (!(obj instanceof Club)) {
+            return false;
+        }
+        Club other = (Club) obj;
+        return Objects.equals(clubId, other.clubId);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(clubId);
     }
 }
