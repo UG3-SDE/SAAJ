@@ -1,4 +1,3 @@
-
 import java.time.LocalDateTime;
 
 /**
@@ -89,7 +88,6 @@ public class Announcement {
 
     if (title == null || title.isBlank()
         || body == null || body.isBlank()) {
-
       throw new IllegalArgumentException(
           "Title and body cannot be empty.");
     }
