@@ -69,23 +69,14 @@ public class Club {
         return Set.copyOf(memberIds);
     }
 
-    public void setName(String name) {
+    private void setName(String name) {
         validateName(name);
         this.name = name.trim();
     }
 
-    public void setCategory(String category) {
-        validateCategory(category);
-        this.category = category.trim();
-    }
-
-    public void setDescription(String description) {
+    private void setDescription(String description) {
         validateDescription(description);
         this.description = description.trim();
-    }
-
-    public void setArchived(boolean archived) {
-        this.archived = archived;
     }
 
     public boolean isLeader(Long studentId) {
