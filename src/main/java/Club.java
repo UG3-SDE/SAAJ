@@ -24,15 +24,17 @@ public class Club {
         if (isInvalidId(clubId)) {
             throw new IllegalArgumentException("Club ID must be a positive number.");
         }
+        validateName(name);
+        validateCategory(category);
+        validateDescription(description);
 
         this.clubId = clubId;
+        this.name = name.trim();
+        this.category = category.trim();
+        this.description = description.trim();
         this.archived = false;
         this.leaderIds = new HashSet<>();
         this.memberIds = new HashSet<>();
-
-        setName(name);
-        setCategory(category);
-        setDescription(description);
     }
 
     public Long getClubId() {
