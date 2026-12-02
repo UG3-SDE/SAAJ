@@ -29,7 +29,7 @@ public class GroupService {
         }
         validateDetails(courseTopic, meetingDateTime, venue, maxCapacity);
         Group group = new Group(courseTopic, meetingDateTime, venue, maxCapacity,
-                organizerId, clubId, Group.GroupStatus.ACTIVE);
+            organizerId, clubId);
         long id = nextId++;
         group.setId(id);
         groups.put(id, group);

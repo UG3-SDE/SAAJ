@@ -17,15 +17,16 @@ public class Group {
     private Long clubId;
     private GroupStatus status;
 
-    // Constructor
+    /**
+     * Creates a new active study group.
+     */
     public Group(
-        String courseTopic,
-        LocalDateTime meetingDateTime,
-        String venue,
-        int maxCapacity,
-        Long organizerId,
-        Long clubId,
-        GroupStatus status) {
+            String courseTopic,
+            LocalDateTime meetingDateTime,
+            String venue,
+            int maxCapacity,
+            Long organizerId,
+            Long clubId) {
 
         setCourseTopic(courseTopic);
         setMeetingDateTime(meetingDateTime);
@@ -34,7 +35,7 @@ public class Group {
 
         if (organizerId == null || organizerId <= 0) {
             throw new IllegalArgumentException(
-                "Organizer ID must be positive.");
+                    "Organizer ID must be positive.");
         }
 
         if (clubId != null && clubId <= 0) {
@@ -45,7 +46,6 @@ public class Group {
         this.organizerId = organizerId;
         this.clubId = clubId;
         this.status = GroupStatus.ACTIVE;
-    
     }
 
     public enum GroupStatus {
