@@ -1,4 +1,5 @@
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -233,6 +234,19 @@ public class ClubService {
                     "Student is not a member of this club.", memberCount);
         }
         return LeaveClubResult.success(memberCount);
+    }
+    
+    public synchronized Club updateClubDetails(Long clubId, Long requesterId,
+            String newName, String newDescription) {
+        if (isInvalidId(clubId) || isInvalidId(requesterId)) {
+            throw new IllegalArgumentException("Club ID and requester ID must be positive numbers.");
+        }
+
+        Club club = clubRepository.findById(clubId)
+                .orElseThrow(() -> new NoSuchElementException("Club not found."));
+
+        club.updateDetails(requesterId, newName, newDescription);
+        return clubRepository.save(club);
     }
 
     private boolean isInvalidId(Long id) {
