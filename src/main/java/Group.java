@@ -1,7 +1,12 @@
 import java.time.LocalDateTime;
-import java.util.Objects;
+import java.time.ZoneId;
 
 public class Group {
+
+    private static final ZoneId BAGHDAD =
+        ZoneId.of("Asia/Baghdad");
+
+    public static final int MIN_CAPACITY = 2;
 
     private Long id;
     private String courseTopic;
@@ -27,9 +32,17 @@ public class Group {
         setVenue(venue);
         setMaxCapacity(maxCapacity);
 
-        this.organizerId = Objects.requireNonNull(
-            organizerId, "Organizer ID cannot be null");
+        if (organizerId == null || organizerId <= 0) {
+            throw new IllegalArgumentException(
+                "Organizer ID must be positive.");
+        }
 
+        if (clubId != null && clubId <= 0) {
+            throw new IllegalArgumentException(
+                    "Club ID must be positive.");
+        }
+
+        this.organizerId = organizerId;
         this.clubId = clubId;
         this.status = GroupStatus.ACTIVE;
     
@@ -96,9 +109,18 @@ public class Group {
         this.courseTopic = courseTopic;
     }
 
-    public void setMeetingDateTime(LocalDateTime meetingDateTime) {
-        this.meetingDateTime = Objects.requireNonNull(
-                meetingDateTime, "Meeting date and time cannot be null");
+    public void setMeetingDateTime(
+        LocalDateTime meetingDateTime) {
+
+    if (meetingDateTime == null ||
+            !meetingDateTime.isAfter(
+                    LocalDateTime.now(BAGHDAD))) {
+
+        throw new IllegalArgumentException(
+                "Meeting time must be in the future.");
+    }
+
+    this.meetingDateTime = meetingDateTime;
     }
 
     public void setVenue(String venue) {
@@ -111,12 +133,12 @@ public class Group {
     }
 
     public void setMaxCapacity(int maxCapacity) {
-        if (maxCapacity <= 0) {
-            throw new IllegalArgumentException(
-                    "Maximum capacity must be greater than zero");
-        }
+    if (maxCapacity < MIN_CAPACITY) {
+        throw new IllegalArgumentException(
+                "Capacity must be at least two.");
+    }
 
-        this.maxCapacity = maxCapacity;
+    this.maxCapacity = maxCapacity;
     }
 
 
