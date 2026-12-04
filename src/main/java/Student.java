@@ -24,7 +24,7 @@ public class Student extends User {
      * @param interests student's interest tags
      */
     public Student(
-            String userId,
+            Long userId,
             String displayName,
             String department,
             Integer yearOfStudy,
@@ -60,7 +60,7 @@ public class Student extends User {
     /**
      * Returns the student's courses.
      *
-     * @return defensive copy of courses
+     * @return a copy of the courses list
      */
     public List<String> getCourses() {
         return new ArrayList<>(courses);
@@ -69,7 +69,7 @@ public class Student extends User {
     /**
      * Returns the student's interests.
      *
-     * @return defensive copy of interests
+     * @return a copy of the interests list
      */
     public List<String> getInterests() {
         return new ArrayList<>(interests);
