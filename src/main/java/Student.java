@@ -1,42 +1,74 @@
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 /**
- * Represents a student registered on UKH Connect.
+ * Represents a student on UKH Connect (US-01, US-02).
  *
- * Extends User and stores student-specific profile information.
+ * <p>Extends {@link User} with the profile other students can see:
+ * department, year of study, courses and interest tags.
+ *
+ * <p>Privacy (NFR-07): use {@link #toPublicProfile()} whenever a profile
+ * is shown to someone else. It never contains the email.
  */
 public class Student extends User {
 
+    public static final int MIN_YEAR_OF_STUDY = 1;
+    public static final int MAX_YEAR_OF_STUDY = 6;
+    public static final int MAX_DEPARTMENT_LENGTH = 100;
+    public static final int MAX_LIST_SIZE = 20;
+    public static final int MAX_LIST_ITEM_LENGTH = 50;
+
+    /**
+     * The part of a student profile that other students may see.
+     * It has no email field on purpose.
+     */
+    public record PublicProfile(
+            Long userId,
+            String displayName,
+            String department,
+            int yearOfStudy,
+            List<String> courses,
+            List<String> interests) {
+    }
+
     private String department;
-    private Integer yearOfStudy;
+    private int yearOfStudy;
     private List<String> courses;
     private List<String> interests;
 
     /**
-     * Creates a student with their profile information.
+     * Creates a student account with a complete profile.
      *
-     * @param userId unique user identifier
-     * @param displayName student's display name
+     * @param userId unique positive identifier
+     * @param email private sign-in email
+     * @param passwordHash already hashed password
+     * @param displayName name shown to other students
      * @param department student's department
-     * @param yearOfStudy student's current study year
-     * @param courses student's courses
-     * @param interests student's interest tags
+     * @param yearOfStudy current study year
+     * @param courses course names or codes
+     * @param interests interest tags
+     * @throws IllegalArgumentException if any value is invalid
      */
     public Student(
             Long userId,
+            String email,
+            String passwordHash,
             String displayName,
             String department,
-            Integer yearOfStudy,
+            int yearOfStudy,
             List<String> courses,
             List<String> interests) {
 
-        super(userId, displayName);
+        super(userId, email, passwordHash, displayName);
 
-        setDepartment(department);
-        setYearOfStudy(yearOfStudy);
-        setCourses(courses);
-        setInterests(interests);
+        this.department = validateDepartment(department);
+        this.yearOfStudy = validateYearOfStudy(yearOfStudy);
+        this.courses = validateList(courses, "Courses");
+        this.interests = validateList(interests, "Interests");
     }
 
     /**
@@ -49,114 +81,158 @@ public class Student extends User {
     }
 
     /**
-     * Returns the student's study year.
+     * Returns the student's year of study.
      *
-     * @return year of study
+     * @return study year
      */
-    public Integer getYearOfStudy() {
+    public int getYearOfStudy() {
         return yearOfStudy;
     }
 
     /**
      * Returns the student's courses.
      *
-     * @return a copy of the courses list
+     * @return read-only copy of the course list
      */
     public List<String> getCourses() {
-        return new ArrayList<>(courses);
+        return List.copyOf(courses);
     }
 
     /**
-     * Returns the student's interests.
+     * Returns the student's interest tags.
      *
-     * @return a copy of the interests list
+     * @return read-only copy of the interest list
      */
     public List<String> getInterests() {
-        return new ArrayList<>(interests);
+        return List.copyOf(interests);
     }
 
     /**
-     * Updates the student's department.
+     * Updates the whole profile in one step (US-02 AC1). Every value is
+     * checked first, so if one is invalid the profile stays unchanged.
+     * The service must check that the requester owns this profile.
      *
+     * @param displayName new display name
      * @param department new department
+     * @param yearOfStudy new study year
+     * @param courses new course list
+     * @param interests new interest list
+     * @throws IllegalArgumentException if any value is invalid
      */
-    public void setDepartment(String department) {
+    public void updateProfile(
+            String displayName,
+            String department,
+            int yearOfStudy,
+            List<String> courses,
+            List<String> interests) {
 
+        String checkedName = validateDisplayName(displayName);
+        String checkedDepartment = validateDepartment(department);
+        int checkedYear = validateYearOfStudy(yearOfStudy);
+        List<String> checkedCourses = validateList(courses, "Courses");
+        List<String> checkedInterests =
+            validateList(interests, "Interests");
+
+        setDisplayName(checkedName);
+        this.department = checkedDepartment;
+        this.yearOfStudy = checkedYear;
+        this.courses = checkedCourses;
+        this.interests = checkedInterests;
+    }
+
+    /**
+     * Builds the profile that other students can see (US-02 AC2).
+     *
+     * @return public profile without the email
+     */
+    public PublicProfile toPublicProfile() {
+        return new PublicProfile(
+            getUserId(),
+            getDisplayName(),
+            department,
+            yearOfStudy,
+            getCourses(),
+            getInterests());
+    }
+
+    private static String validateDepartment(String department) {
         if (department == null || department.isBlank()) {
             throw new IllegalArgumentException(
-                "Department cannot be empty."
-            );
+                "Department cannot be empty.");
         }
 
-        this.department = department.trim();
-    }
+        String trimmed = department.trim();
 
-    /**
-     * Updates the student's year of study.
-     *
-     * @param yearOfStudy new study year
-     */
-    public void setYearOfStudy(Integer yearOfStudy) {
-
-        if (yearOfStudy == null || yearOfStudy <= 0) {
+        if (trimmed.length() > MAX_DEPARTMENT_LENGTH) {
             throw new IllegalArgumentException(
-                "Year of study must be a positive number."
-            );
+                "Department cannot be longer than "
+                + MAX_DEPARTMENT_LENGTH + " characters.");
         }
 
-        this.yearOfStudy = yearOfStudy;
+        return trimmed;
+    }
+
+    private static int validateYearOfStudy(int yearOfStudy) {
+        if (yearOfStudy < MIN_YEAR_OF_STUDY
+                || yearOfStudy > MAX_YEAR_OF_STUDY) {
+            throw new IllegalArgumentException(
+                "Year of study must be between " + MIN_YEAR_OF_STUDY
+                + " and " + MAX_YEAR_OF_STUDY + ".");
+        }
+
+        return yearOfStudy;
     }
 
     /**
-     * Updates the student's courses.
-     *
-     * @param courses new course list
+     * Trims every value, drops duplicates (ignoring case) and returns a
+     * new list, so the caller's list can never change the profile.
      */
-    public void setCourses(List<String> courses) {
-
-        this.courses = validateList(courses, "Courses");
-    }
-
-    /**
-     * Updates the student's interests.
-     *
-     * @param interests new interest list
-     */
-    public void setInterests(List<String> interests) {
-
-        this.interests = validateList(interests, "Interests");
-    }
-
-    /**
-     * Validates and copies a list of profile values.
-     *
-     * @param values list to validate
-     * @param fieldName name of the field
-     * @return validated list
-     */
-    private List<String> validateList(
+    private static List<String> validateList(
             List<String> values,
             String fieldName) {
 
         if (values == null) {
             throw new IllegalArgumentException(
-                fieldName + " cannot be null."
-            );
+                fieldName + " cannot be null.");
         }
 
-        List<String> validatedValues = new ArrayList<>();
+        List<String> checked = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
 
         for (String value : values) {
+            String trimmed = validateListItem(value, fieldName);
 
-            if (value == null || value.isBlank()) {
-                throw new IllegalArgumentException(
-                    fieldName + " cannot contain empty values."
-                );
+            if (seen.add(trimmed.toLowerCase(Locale.ROOT))) {
+                checked.add(trimmed);
             }
-
-            validatedValues.add(value.trim());
         }
 
-        return validatedValues;
+        if (checked.size() > MAX_LIST_SIZE) {
+            throw new IllegalArgumentException(
+                fieldName + " cannot have more than "
+                + MAX_LIST_SIZE + " items.");
+        }
+
+        return Collections.unmodifiableList(checked);
+    }
+
+    private static String validateListItem(
+            String value,
+            String fieldName) {
+
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(
+                fieldName + " cannot contain empty values.");
+        }
+
+        String trimmed = value.trim();
+
+        if (trimmed.length() > MAX_LIST_ITEM_LENGTH) {
+            throw new IllegalArgumentException(
+                fieldName + " items cannot be longer than "
+                + MAX_LIST_ITEM_LENGTH + " characters.");
+        }
+
+        return trimmed;
     }
 }
