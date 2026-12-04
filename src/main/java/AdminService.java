@@ -20,7 +20,8 @@ public class AdminService {
      */
     public enum ModerationAction {
         HIDE_ANNOUNCEMENT,
-        CANCEL_GROUP
+        CANCEL_GROUP,
+        ARCHIVE_GROUP
     }
 
     /**
@@ -251,8 +252,9 @@ public class AdminService {
     }
 
     /**
-     * Directly cancels an inappropriate study group and logs the action.
-     * Rejects non-admins, invalid IDs/reasons, or missing groups; returns false if already cancelled.
+     * Directly cancels an active study group and logs the action.
+     * Rejects non-admins, invalid IDs/reasons, missing groups, or non-active groups;
+     * returns false if already cancelled.
      */
     public synchronized boolean cancelStudyGroup(Long adminId, Long groupId, String reason) {
         requireAdmin(adminId);
@@ -261,7 +263,8 @@ public class AdminService {
 
         Group group = groupService.getGroupById(groupId)
                 .orElseThrow(() -> new NoSuchElementException("Study group not found."));
-        if (group.getStatus() == Group.GroupStatus.CANCELLED) {
+        LocalDateTime now = LocalDateTime.now(BAGHDAD_ZONE);
+        if (group.getStatus(0, now) == Group.GroupStatus.CANCELLED) {
             return false;
         }
 
@@ -271,7 +274,33 @@ public class AdminService {
                 groupId,
                 adminId,
                 validatedReason,
-                LocalDateTime.now(BAGHDAD_ZONE)));
+                now));
+        return true;
+    }
+
+    /**
+     * Archives a study group and logs the action.
+     * Rejects non-admins, invalid IDs/reasons, or missing groups; returns false if already archived.
+     */
+    public synchronized boolean archiveStudyGroup(Long adminId, Long groupId, String reason) {
+        requireAdmin(adminId);
+        requireValidId(groupId, "Group ID");
+        String validatedReason = validateReason(reason);
+
+        Group group = groupService.getGroupById(groupId)
+                .orElseThrow(() -> new NoSuchElementException("Study group not found."));
+        LocalDateTime now = LocalDateTime.now(BAGHDAD_ZONE);
+        if (group.getStatus(0, now) == Group.GroupStatus.ARCHIVED) {
+            return false;
+        }
+
+        group.archive();
+        moderationLog.add(new ModerationRecord(
+                ModerationAction.ARCHIVE_GROUP,
+                groupId,
+                adminId,
+                validatedReason,
+                now));
         return true;
     }
 
