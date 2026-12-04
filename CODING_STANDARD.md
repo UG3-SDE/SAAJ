@@ -2,34 +2,35 @@
 
 ## Code (Product Standard)
 
-
-- We follow PEP 8 for Java code.
-- Functions and methods use descriptive verbs, while classes use nouns.
-- Class names use camelCase (e.g., `studyGroup`).
-- Function and variable names use snake_case (e.g., `join_group`).
-- Constants are written in UPPERCASE (e.g., `MAX_CAPACITY`).
-- Every class and public function must have a docstring explaining its purpose.
-- Avoid magic numbers; use named constants instead.
-- Do not nest `if` statements more than two levels deep.
-
+- We use `UpperCamelCase` for class names, like `ClubMembership`. The file name must match the class name exactly, including capital letters.
+- We use `lowerCamelCase` for methods and variables. Method names should explain what they do, like `joinClub()`. Variable names should explain what they hold, like `studentId`.
+- We use `Long` for internal IDs, like `clubId` and `studentId`. We use `int` for counts, like the number of members or available seats.
+- We give important limits a name, like `MIN_CAPACITY`, so everyone knows what the number means. Constants use `UPPER_SNAKE_CASE`.
+- We use four spaces for indentation in new Java code. We keep `if` statements simple and avoid nesting them more than two levels deep.
+- We check all inputs before saving an edit. For example, if the new venue is empty, the group should keep its original topic and venue.
+- We keep each part responsible for its own job. Models hold the data and its rules, services handle actions like joining a club, repositories store and find records, and controllers handle web requests.
+- We check permissions in the backend. For example, when someone tries to edit a group, the service checks that they are the organizer.
+- We use Javadoc to explain each public class and method. If a method can reject an action, we explain when that happens.
 
 ## Git (Process Standard)
 
-
-- Never commit directly to the `main` branch.
-- Create one branch per feature using `feature/<short-name>`.
-- Use meaningful branch names, such as `feature/study-group`.
-- Commit messages must begin with a verb: Add, Fix, Update, or Remove.
-- Make small, frequent commits with clear messages.
-- Merge changes into `main` only through a reviewed pull request.
-
+- We work on a feature branch and merge changes into `main` through a reviewed pull request.
+- We use clear branch names like `feature/announcement`. If we are fixing something from a review, we push the fix to the same branch so it appears in the same pull request.
+- We keep each commit focused on one change. The message starts with a verb and says what changed, like `Fix announcement ID types` or `Update club membership checks`.
+- Before merging Java changes, we compile the classes together and test the feature. For example, joining a club should work the first time and be blocked the second time.
+- In the pull request, we explain what we changed and what we tested. A teammate reviews the final changes before we merge.
 
 ## Team Agreement
 
-all five members agree on the standards
+All five team members will review these standards and agree on any changes together.
+
 Team members:
-- Sina – ScrumMaster
+
+- Sina – Scrum Master
 - Ahmed – Product Owner
 - Jenyar – Technical Lead
 - Aland – Developer
 - Arman – Developer
+
+--DISCLAIMER--
+AI has been used to refine our idea and words to make it more clear
