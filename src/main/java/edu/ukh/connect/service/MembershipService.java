@@ -1,3 +1,7 @@
+package edu.ukh.connect.service;
+
+import edu.ukh.connect.model.Club;
+import edu.ukh.connect.repository.ClubRepository;
 import java.util.Objects;
 
 public class MembershipService {
