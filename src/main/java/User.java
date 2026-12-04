@@ -57,3 +57,5 @@ public class User {
                 "Display name cannot be empty."
             );
         }
+    }  
+}
