@@ -1,0 +1,113 @@
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Tests the User and Student rules used by US-01 and US-02. */
+class StudentTest {
+    private static final long USER_ID = 1L;
+    private static final String EMAIL = "Sina@Example.com";
+    private static final String HASH = "hashed-password";
+    private static final int YEAR = 3;
+
+    private Student newStudent() {
+        return new Student(USER_ID, EMAIL, HASH, "Sina", "Computer Science",
+            YEAR, List.of("CSE301", "CSE307"), List.of("Gaming"));
+    }
+
+    @Test
+    void new_account_is_always_a_student_role() {
+        assertTrue(newStudent().hasRole(User.Role.STUDENT));
+    }
+
+    @Test
+    void email_is_trimmed_and_lower_cased() {
+        assertEquals("sina@example.com", newStudent().getEmail());
+    }
+
+    @Test
+    void invalid_email_or_id_is_rejected() {
+        assertThrows(IllegalArgumentException.class,
+            () -> new User(USER_ID, "not-an-email", HASH, "Sina"));
+        assertThrows(IllegalArgumentException.class,
+            () -> new User(0L, EMAIL, HASH, "Sina"));
+        assertThrows(IllegalArgumentException.class,
+            () -> new User(null, EMAIL, HASH, "Sina"));
+    }
+
+    @Test
+    void password_rule_requires_eight_characters() {
+        assertTrue(User.isValidPassword("12345678"));
+        assertFalse(User.isValidPassword("1234567"));
+        assertFalse(User.isValidPassword(null));
+    }
+
+    @Test
+    void public_profile_and_to_string_hide_the_email() {
+        Student student = newStudent();
+
+        assertFalse(student.toPublicProfile().toString().contains("example.com"));
+        assertFalse(student.toString().contains("example.com"));
+        assertFalse(student.toString().contains(HASH));
+    }
+
+    @Test
+    void failed_profile_update_keeps_the_old_profile() {
+        Student student = newStudent();
+
+        assertThrows(IllegalArgumentException.class,
+            () -> student.updateProfile("New Name", "  ", YEAR,
+                List.of("CSE204"), List.of()));
+
+        assertEquals("Sina", student.getDisplayName());
+        assertEquals("Computer Science", student.getDepartment());
+        assertEquals(List.of("CSE301", "CSE307"), student.getCourses());
+    }
+
+    @Test
+    void successful_profile_update_changes_every_field() {
+        Student student = newStudent();
+
+        student.updateProfile(" Sina A ", "Engineering", 4,
+            List.of("CSE204"), List.of("Music", "music"));
+
+        assertEquals("Sina A", student.getDisplayName());
+        assertEquals("Engineering", student.getDepartment());
+        assertEquals(4, student.getYearOfStudy());
+        assertEquals(List.of("Music"), student.getInterests());
+    }
+
+    @Test
+    void year_of_study_outside_the_range_is_rejected() {
+        assertThrows(IllegalArgumentException.class,
+            () -> new Student(USER_ID, EMAIL, HASH, "Sina", "CS",
+                Student.MAX_YEAR_OF_STUDY + 1, List.of(), List.of()));
+    }
+
+    @Test
+    void changing_the_original_list_does_not_change_the_profile() {
+        List<String> courses = new ArrayList<>(List.of("CSE301"));
+        Student student = new Student(USER_ID, EMAIL, HASH, "Sina", "CS",
+            YEAR, courses, List.of());
+
+        courses.add("CSE999");
+
+        assertEquals(List.of("CSE301"), student.getCourses());
+        assertThrows(UnsupportedOperationException.class,
+            () -> student.getCourses().add("CSE999"));
+    }
+
+    @Test
+    void only_the_owner_id_matches_is_same_user() {
+        Student student = newStudent();
+
+        assertTrue(student.isSameUser(USER_ID));
+        assertFalse(student.isSameUser(2L));
+        assertFalse(student.isSameUser(null));
+    }
+}
