@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>About — UKH Connect</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body>
+<div th:replace="~{fragments/layout :: header}"></div>
+
+<main class="container">
+    <section class="hero">
+        <h1>About UKH Connect</h1>
+        <p>
+            UKH Connect is a student coursework prototype developed by Team SAAJ for CSE301
+            Software Engineering &amp; Development.
+        </p>
+        <p class="muted">
+            <strong>Prototype &amp; Privacy Notice (NFR-07, NFR-08):</strong>
+            All seeded clubs, study groups, and user IDs are synthetic demo data. No real student
+            records or email addresses are stored or displayed publicly, and this application is not
+            affiliated with official University of Kurdistan Hewl&ecirc;r IT systems.
+        </p>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>
