@@ -1,17 +1,20 @@
 package edu.ukh.connect.repository;
 
 import edu.ukh.connect.model.Club;
-import java.util.ArrayList;
-import java.util.Comparator;
+import edu.ukh.connect.model.ClubMembership;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
+import jakarta.persistence.EntityManager;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
+
 
 /**
  * Stores and retrieves Club records and memberships (US-03, US-04, US-05, US-12, US-13).
  */
+@Repository
+@Transactional
 public class ClubRepository {
 
     public enum ClubStatus {
@@ -27,32 +30,54 @@ public class ClubRepository {
         NOT_FOUND
     }
 
-    private final Map<Long, Club> clubs;
+    private final EntityManager database;
 
-    public ClubRepository() {
-        this.clubs = new ConcurrentHashMap<>();
+    public ClubRepository(EntityManager database) {
+        this.database = database;
+    }
+
+    /** Locks club membership and governance changes within the caller's transaction. */
+    public Optional<Club> lockById(Long clubId) {
+        if (isInvalidId(clubId)) {
+            return Optional.empty();
+        }
+        // Lock the parent first so membership collections are loaded after any prior writer commits.
+        var locked = database.createNativeQuery("select club_id from clubs where club_id = :id for update")
+                .setParameter("id", clubId).getResultList();
+        return locked.isEmpty() ? Optional.empty() : findById(clubId);
     }
 
     public Club save(Club club) {
         if (club == null) {
             throw new IllegalArgumentException("Club cannot be null.");
         }
-        clubs.put(club.getClubId(), club);
-        return club;
+        if (club.getClubId() == null) {
+            database.persist(club);
+            return club;
+        }
+        return database.merge(club);
     }
 
     public Optional<Club> findById(Long clubId) {
         if (isInvalidId(clubId)) {
             return Optional.empty();
         }
-        return Optional.ofNullable(clubs.get(clubId));
+        return Optional.ofNullable(database.find(Club.class, clubId));
     }
 
     public boolean existsById(Long clubId) {
         if (isInvalidId(clubId)) {
             return false;
         }
-        return clubs.containsKey(clubId);
+        return findById(clubId).isPresent();
+    }
+
+    /** Finds a student's membership and its original join time. */
+    public Optional<ClubMembership> findMembership(Long clubId, Long studentId) {
+        return database.createQuery("""
+                select m from ClubMembership m where m.clubId = :club and m.studentId = :student
+                """, ClubMembership.class).setParameter("club", clubId).setParameter("student", studentId)
+                .getResultList().stream().findFirst();
     }
 
     public ClubStatus getClubStatus(Long clubId) {
@@ -64,80 +89,48 @@ public class ClubRepository {
     }
 
     public List<Club> findAll() {
-        List<Club> result = new ArrayList<>(clubs.values());
-        result.sort(Comparator.comparing(Club::getClubId));
-        return result;
+        return database.createQuery("select c from Club c order by c.clubId", Club.class).getResultList();
     }
 
     public List<Club> findAllActive() {
-        List<Club> result = new ArrayList<>();
-        for (Club club : clubs.values()) {
-            if (!club.isArchived()) {
-                result.add(club);
-            }
-        }
-        result.sort(Comparator.comparing(Club::getClubId));
-        return result;
+        return database.createQuery("select c from Club c where c.archived = false order by c.clubId", Club.class)
+                .getResultList();
     }
 
     public List<Club> findActiveByCategory(String category) {
-        String normalizedCategory = normalizeFilter(category);
-        if (normalizedCategory == null) {
-            return findAllActive();
-        }
-        return searchActive(normalizedCategory, null);
+        return searchActive(category, null);
     }
 
     public List<Club> searchActive(String category, String keyword) {
-        String normalizedCategory = normalizeFilter(category);
-        String normalizedKeyword = normalizeFilter(keyword);
-        List<Club> result = new ArrayList<>();
-        for (Club club : clubs.values()) {
-            if (matchesActiveFilter(club, normalizedCategory, normalizedKeyword)) {
-                result.add(club);
-            }
-        }
-        result.sort(Comparator.comparing(Club::getClubId));
-        return result;
+        return database.createQuery("""
+                select c from Club c where c.archived = false
+                and (:category = '' or lower(c.category) = :category)
+                and locate(:keyword, lower(c.name)) > 0 order by c.clubId
+                """, Club.class).setParameter("category", normalizeFilter(category))
+                .setParameter("keyword", normalizeFilter(keyword)).getResultList();
     }
 
     public List<Club> findByMemberId(Long studentId) {
-        List<Club> result = new ArrayList<>();
-        if (isInvalidId(studentId)) {
-            return result;
-        }
-        for (Club club : clubs.values()) {
-            if (club.isMember(studentId)) {
-                result.add(club);
-            }
-        }
-        result.sort(Comparator.comparing(Club::getClubId));
-        return result;
+        return database.createQuery("""
+                select c from Club c where :student member of c.memberIds order by c.clubId
+                """, Club.class).setParameter("student", studentId).getResultList();
     }
 
     public List<Club> findByLeaderId(Long studentId) {
-        List<Club> result = new ArrayList<>();
-        if (isInvalidId(studentId)) {
-            return result;
-        }
-        for (Club club : clubs.values()) {
-            if (club.isLeader(studentId)) {
-                result.add(club);
-            }
-        }
-        result.sort(Comparator.comparing(Club::getClubId));
-        return result;
+        return database.createQuery("""
+                select c from Club c where :student member of c.leaderIds order by c.clubId
+                """, Club.class).setParameter("student", studentId).getResultList();
     }
 
     // Follows P4 SD-02: checks archived and duplicate state atomically before adding membership.
-    public synchronized JoinStatus tryAddUniqueMembership(Long studentId, Long clubId) {
+    public JoinStatus tryAddUniqueMembership(Long studentId, Long clubId) {
         if (isInvalidId(studentId)) {
             throw new IllegalArgumentException("Student ID must be a positive number.");
         }
         if (isInvalidId(clubId)) {
             return JoinStatus.NOT_FOUND;
         }
-        Club club = clubs.get(clubId);
+        Club club = lockById(clubId).orElse(null);
         if (club == null) {
             return JoinStatus.NOT_FOUND;
         }
@@ -151,8 +144,8 @@ public class ClubRepository {
         return JoinStatus.ADDED;
     }
 
-    public synchronized boolean removeMembership(Long studentId, Long clubId) {
-        Optional<Club> clubOpt = findById(clubId);
+    public boolean removeMembership(Long studentId, Long clubId) {
+        Optional<Club> clubOpt = lockById(clubId);
         if (clubOpt.isEmpty()) {
             return false;
         }
@@ -167,8 +160,8 @@ public class ClubRepository {
         return clubOpt.get().getMemberCount();
     }
 
-    public synchronized boolean archiveById(Long clubId) {
-        Optional<Club> clubOpt = findById(clubId);
+    public boolean archiveById(Long clubId) {
+        Optional<Club> clubOpt = lockById(clubId);
         if (clubOpt.isEmpty()) {
             return false;
         }
@@ -180,29 +173,19 @@ public class ClubRepository {
         if (isInvalidId(clubId)) {
             return false;
         }
-        return clubs.remove(clubId) != null;
+        return lockById(clubId).map(club -> {
+            database.remove(club);
+            return true;
+        }).orElse(false);
     }
 
     public int count() {
-        return clubs.size();
-    }
-
-    private boolean matchesActiveFilter(Club club, String category, String keyword) {
-        if (club.isArchived()) {
-            return false;
-        }
-        if (category != null && !club.getCategory().toLowerCase(Locale.ROOT).equals(category)) {
-            return false;
-        }
-        if (keyword != null && !club.getName().toLowerCase(Locale.ROOT).contains(keyword)) {
-            return false;
-        }
-        return true;
+        return database.createQuery("select count(c) from Club c", Long.class).getSingleResult().intValue();
     }
 
     private String normalizeFilter(String value) {
         if (value == null || value.isBlank()) {
-            return null;
+            return "";
         }
         return value.trim().toLowerCase(Locale.ROOT);
     }

@@ -1,5 +1,14 @@
 package edu.ukh.connect.model;
 
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderColumn;
+import jakarta.persistence.Table;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -8,11 +17,24 @@ import java.util.List;
  *
  * Extends User and stores student-specific profile information.
  */
+@Entity
+@Table(name = "students")
 public class Student extends User {
+
+    protected Student() {
+    }
 
     private String department;
     private Integer yearOfStudy;
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "student_courses", joinColumns = @JoinColumn(name = "user_id"))
+    @OrderColumn(name = "position")
+    @Column(name = "value")
     private List<String> courses;
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "student_interests", joinColumns = @JoinColumn(name = "user_id"))
+    @OrderColumn(name = "position")
+    @Column(name = "value")
     private List<String> interests;
 
     /**
@@ -33,7 +55,14 @@ public class Student extends User {
             List<String> courses,
             List<String> interests) {
 
-        super(userId, displayName);
+        this(displayName, department, yearOfStudy, courses, interests);
+        assignUserId(userId);
+    }
+
+    /** Creates a student profile with a database-generated identity. */
+    public Student(String displayName, String department, Integer yearOfStudy,
+            List<String> courses, List<String> interests) {
+        super(displayName);
 
         setDepartment(department);
         setYearOfStudy(yearOfStudy);

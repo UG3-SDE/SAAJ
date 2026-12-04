@@ -1,22 +1,38 @@
 package edu.ukh.connect.model;
 
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 
+@Entity(name = "StudyGroup")
+@Table(name = "study_groups")
 public class Group {
+
+    protected Group() {
+    }
 
     private static final ZoneId BAGHDAD =
         ZoneId.of("Asia/Baghdad");
 
     public static final int MIN_CAPACITY = 2;
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private String courseTopic;
     private LocalDateTime meetingDateTime;
     private String venue;
     private int maxCapacity;
-    private final Long organizerId;
-    private final Long clubId;
+    private Long organizerId;
+    private Long clubId;
+    @Enumerated(EnumType.STRING)
     private GroupStatus status;
 
     /**

@@ -1,9 +1,13 @@
 package edu.ukh.connect.service;
 
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import edu.ukh.connect.model.Club;
 import edu.ukh.connect.repository.ClubRepository;
 import java.util.Objects;
 
+@Service
+@Transactional
 public class MembershipService {
     private final ClubRepository clubs;
 

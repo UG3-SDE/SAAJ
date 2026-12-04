@@ -5,7 +5,15 @@ import edu.ukh.connect.model.Club;
 import edu.ukh.connect.model.Group;
 import edu.ukh.connect.repository.ClubRepository;
 import java.time.LocalDateTime;
-import java.util.Set;
+import edu.ukh.connect.DatabaseTest;
+import edu.ukh.connect.model.Student;
+import edu.ukh.connect.repository.AnnouncementRepository;
+import edu.ukh.connect.repository.UserRepository;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -14,11 +22,31 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Tests administrator governance and direct moderation behavior (US-13, US-14). */
-class AdminServiceTest {
+@Transactional
+class AdminServiceTest extends DatabaseTest {
+    @Autowired private AdminService adminService;
+    @Autowired private ClubRepository clubRepository;
+    @Autowired private GroupService groupService;
+    @Autowired private UserRepository users;
+    @Autowired private AnnouncementRepository announcements;
+    @Autowired private JdbcTemplate sql;
 
-    private static final Long ADMIN_ID = 99L;
-    private static final Long STUDENT_ID = 5L;
-    private static final Long OTHER_STUDENT_ID = 6L;
+    private Long adminId;
+    private Long studentId;
+    private Long otherStudentId;
+
+    @BeforeEach
+    void createAccounts() {
+        adminId = createStudent();
+        studentId = createStudent();
+        otherStudentId = createStudent();
+        sql.update("insert into administrators values (?)", adminId);
+    }
+
+    private Long createStudent() {
+        return users.saveAndFlush(new Student("Demo", "Science", 2, List.of(), List.of())).getUserId();
+    }
+
     private static final Long ANNOUNCEMENT_ID = 1L;
     private static final Long SAMPLE_CLUB_ID = 1L;
     private static final Long SAMPLE_GROUP_ID = 1L;
@@ -30,99 +58,84 @@ class AdminServiceTest {
 
     @Test
     void nonAdminIsRejectedFromGovernanceAndModeration() {
-        ClubRepository clubRepository = new ClubRepository();
-        GroupService groupService = new GroupService(clubRepository);
-        AdminService adminService = new AdminService(
-                clubRepository, groupService, Set.of(ADMIN_ID));
         Announcement announcement = new Announcement(
                 ANNOUNCEMENT_ID, SAMPLE_CLUB_ID, "Notice", "Campus event");
 
         assertThrows(SecurityException.class, () ->
-                adminService.createClub(STUDENT_ID, "Chess", "Sports", "Campus chess"));
+                adminService.createClub(studentId, "Chess", "Sports", "Campus chess"));
         assertThrows(SecurityException.class, () ->
-                adminService.hideAnnouncement(STUDENT_ID, announcement, "Unauthorized"));
+                adminService.hideAnnouncement(studentId, announcement, "Unauthorized"));
         assertThrows(SecurityException.class, () ->
-                adminService.cancelStudyGroup(STUDENT_ID, SAMPLE_GROUP_ID, "Unauthorized"));
+                adminService.cancelStudyGroup(studentId, SAMPLE_GROUP_ID, "Unauthorized"));
         assertThrows(SecurityException.class, () ->
-                adminService.archiveStudyGroup(STUDENT_ID, SAMPLE_GROUP_ID, "Unauthorized"));
+                adminService.archiveStudyGroup(studentId, SAMPLE_GROUP_ID, "Unauthorized"));
     }
 
     @Test
     void adminCreatesEditsManagesLeadersAndArchivesClub() {
-        ClubRepository clubRepository = new ClubRepository();
-        GroupService groupService = new GroupService(clubRepository);
-        AdminService adminService = new AdminService(
-                clubRepository, groupService, Set.of(ADMIN_ID));
 
-        Club club = adminService.createClub(ADMIN_ID, "Robotics", "Engineering", "Build robots");
-        assertTrue(adminService.assignClubLeader(ADMIN_ID, club.getClubId(), STUDENT_ID));
+        Club club = adminService.createClub(adminId, "Robotics", "Engineering", "Build robots");
+        assertTrue(adminService.assignClubLeader(adminId, club.getClubId(), studentId));
 
         assertThrows(IllegalArgumentException.class, () ->
-                adminService.editClub(ADMIN_ID, club.getClubId(), "", "Engineering", "Bad edit"));
+                adminService.editClub(adminId, club.getClubId(), "", "Engineering", "Bad edit"));
         assertEquals("Robotics", clubRepository.findById(club.getClubId()).orElseThrow().getName());
 
         Club edited = adminService.editClub(
-                ADMIN_ID, club.getClubId(), "UKH Robotics", "Engineering", "Campus robotics");
-        assertTrue(edited.isLeader(STUDENT_ID));
-        assertTrue(adminService.removeClubLeader(ADMIN_ID, club.getClubId(), STUDENT_ID));
-        assertTrue(adminService.archiveClub(ADMIN_ID, club.getClubId()));
-        assertFalse(adminService.archiveClub(ADMIN_ID, club.getClubId()));
+                adminId, club.getClubId(), "UKH Robotics", "Engineering", "Campus robotics");
+        assertTrue(edited.isLeader(studentId));
+        assertTrue(adminService.removeClubLeader(adminId, club.getClubId(), studentId));
+        assertTrue(adminService.archiveClub(adminId, club.getClubId()));
+        assertFalse(adminService.archiveClub(adminId, club.getClubId()));
     }
 
     @Test
     void adminHidesAnnouncementAndLogsModerationAction() {
-        ClubRepository clubRepository = new ClubRepository();
-        GroupService groupService = new GroupService(clubRepository);
-        AdminService adminService = new AdminService(
-                clubRepository, groupService, Set.of(ADMIN_ID));
-        Announcement announcement = new Announcement(
-                ANNOUNCEMENT_ID, SAMPLE_CLUB_ID, "Spam", "Off-topic post");
+        Club club = adminService.createClub(adminId, "Demo", "Science", "Test club");
+        Announcement announcement = announcements.saveAndFlush(new Announcement(
+                club.getClubId(), "Spam", "Off-topic post"));
 
         assertTrue(adminService.hideAnnouncement(
-                ADMIN_ID, announcement, "Violates campus policy"));
+                adminId, announcement, "Violates campus policy"));
         assertFalse(adminService.hideAnnouncement(
-                ADMIN_ID, announcement, "Duplicate hide"));
-        assertTrue(adminService.isAnnouncementHidden(ANNOUNCEMENT_ID));
-        assertEquals(ONE_RECORD, adminService.getModerationLog(ADMIN_ID).size());
+                adminId, announcement, "Duplicate hide"));
+        assertTrue(adminService.isAnnouncementHidden(announcement.getAnnouncementId()));
+        assertEquals(ONE_RECORD, adminService.getModerationLog(adminId).size());
         assertEquals(
                 AdminService.ModerationAction.HIDE_ANNOUNCEMENT,
-                adminService.getModerationLog(ADMIN_ID).get(0).getAction());
+                adminService.getModerationLog(adminId).get(0).getAction());
     }
 
     @Test
     void adminCancelsAndArchivesStudyGroup() {
-        ClubRepository clubRepository = new ClubRepository();
-        GroupService groupService = new GroupService(clubRepository);
-        AdminService adminService = new AdminService(
-                clubRepository, groupService, Set.of(ADMIN_ID));
 
-        Club club = adminService.createClub(ADMIN_ID, "CS Club", "Technology", "Coding sessions");
-        club.addMember(STUDENT_ID);
-        club.addMember(OTHER_STUDENT_ID);
+        Club club = adminService.createClub(adminId, "CS Club", "Technology", "Coding sessions");
+        club.addMember(studentId);
+        club.addMember(otherStudentId);
 
         Group group = groupService.createGroup(
                 "CS301",
                 LocalDateTime.now(AdminService.BAGHDAD_ZONE).plusDays(DAYS_AHEAD),
                 "Room 201",
                 GROUP_CAPACITY,
-                STUDENT_ID,
+                studentId,
                 club.getClubId());
 
-        assertTrue(adminService.cancelStudyGroup(ADMIN_ID, group.getId(), "Inappropriate listing"));
-        assertFalse(adminService.cancelStudyGroup(ADMIN_ID, group.getId(), "Duplicate cancel"));
+        assertTrue(adminService.cancelStudyGroup(adminId, group.getId(), "Inappropriate listing"));
+        assertFalse(adminService.cancelStudyGroup(adminId, group.getId(), "Duplicate cancel"));
         assertEquals(
                 Group.GroupStatus.CANCELLED,
                 group.getStatus(ONE_PARTICIPANT, LocalDateTime.now(AdminService.BAGHDAD_ZONE)));
         assertTrue(groupService.searchGroups("CS301").isEmpty());
-        assertFalse(groupService.joinGroup(group.getId(), OTHER_STUDENT_ID));
+        assertFalse(groupService.joinGroup(group.getId(), otherStudentId));
 
-        assertTrue(adminService.archiveStudyGroup(ADMIN_ID, group.getId(), "Archive session"));
-        assertFalse(adminService.archiveStudyGroup(ADMIN_ID, group.getId(), "Duplicate archive"));
+        assertTrue(adminService.archiveStudyGroup(adminId, group.getId(), "Archive session"));
+        assertFalse(adminService.archiveStudyGroup(adminId, group.getId(), "Duplicate archive"));
         assertEquals(
                 Group.GroupStatus.ARCHIVED,
                 group.getStatus(ONE_PARTICIPANT, LocalDateTime.now(AdminService.BAGHDAD_ZONE)));
         assertThrows(IllegalStateException.class, () ->
-                adminService.cancelStudyGroup(ADMIN_ID, group.getId(), "Cannot cancel archived"));
-        assertEquals(TWO_RECORDS, adminService.getModerationLog(ADMIN_ID).size());
+                adminService.cancelStudyGroup(adminId, group.getId(), "Cannot cancel archived"));
+        assertEquals(TWO_RECORDS, adminService.getModerationLog(adminId).size());
     }
 }
