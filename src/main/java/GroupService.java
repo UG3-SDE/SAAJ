@@ -89,14 +89,21 @@ public class GroupService {
     public synchronized boolean editGroup(Long groupId, Long requesterId, String courseTopic,
             LocalDateTime meetingDateTime, String venue, int maxCapacity) {
         Group group = groups.get(groupId);
+        
         if (!canManage(group, requesterId)) {
             return false;
         }
+
         validateDetails(courseTopic, meetingDateTime, venue, maxCapacity);
         if (maxCapacity < participants.get(groupId).size()) {
             throw new IllegalArgumentException("Capacity is below the participant count.");
         }
-        group.updateDetails(courseTopic, meetingDateTime, venue, maxCapacity);
+        group.updateDetails(
+            courseTopic,
+            meetingDateTime,
+            venue,
+            maxCapacity,
+            participants.get(groupId).size());
         return true;
     }
 

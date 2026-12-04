@@ -13,8 +13,8 @@ public class Group {
     private LocalDateTime meetingDateTime;
     private String venue;
     private int maxCapacity;
-    private Long organizerId;
-    private Long clubId;
+    private final Long organizerId;
+    private final Long clubId;
     private GroupStatus status;
 
     /**
@@ -28,10 +28,14 @@ public class Group {
             Long organizerId,
             Long clubId) {
 
-        setCourseTopic(courseTopic);
-        setMeetingDateTime(meetingDateTime);
-        setVenue(venue);
-        setMaxCapacity(maxCapacity);
+        validateDetails(
+                courseTopic, meetingDateTime,
+                venue, maxCapacity);
+
+        this.courseTopic = courseTopic.trim();
+        this.meetingDateTime = meetingDateTime;
+        this.venue = venue.trim();
+        this.maxCapacity = maxCapacity;
 
         if (organizerId == null || organizerId <= 0) {
             throw new IllegalArgumentException(
@@ -127,47 +131,6 @@ public class Group {
         this.id = id;
     }
 
-    public void setCourseTopic(String courseTopic) {
-        if (courseTopic == null || courseTopic.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Course topic cannot be empty");
-        }
-
-        this.courseTopic = courseTopic;
-    }
-
-    public void setMeetingDateTime(
-        LocalDateTime meetingDateTime) {
-
-    if (meetingDateTime == null ||
-            !meetingDateTime.isAfter(
-                    LocalDateTime.now(BAGHDAD))) {
-
-        throw new IllegalArgumentException(
-                "Meeting time must be in the future.");
-    }
-
-    this.meetingDateTime = meetingDateTime;
-    }
-
-    public void setVenue(String venue) {
-        if (venue == null || venue.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Venue cannot be empty");
-        }
-
-        this.venue = venue;
-    }
-
-    public void setMaxCapacity(int maxCapacity) {
-    if (maxCapacity < MIN_CAPACITY) {
-        throw new IllegalArgumentException(
-                "Capacity must be at least two.");
-    }
-
-    this.maxCapacity = maxCapacity;
-    }
-
 
     // BUSINESS LOGIC
 
@@ -189,17 +152,36 @@ public class Group {
                 && hasAvailableSeat(currentParticipants);
     }
 
-    // Update the study group's information.
+    /**
+     * Updates group details without exceeding capacity.
+     */
     public void updateDetails(
             String courseTopic,
             LocalDateTime meetingDateTime,
             String venue,
-            int maxCapacity) {
+            int maxCapacity,
+            int currentParticipants) {
 
-        setCourseTopic(courseTopic);
-        setMeetingDateTime(meetingDateTime);
-        setVenue(venue);
-        setMaxCapacity(maxCapacity);
+        if (!isActive(LocalDateTime.now(BAGHDAD))) {
+            throw new IllegalStateException(
+                    "Only active groups can be edited.");
+        }
+
+        validateDetails(
+                courseTopic, meetingDateTime,
+                venue, maxCapacity);
+
+        if (currentParticipants < 0 ||
+                maxCapacity < currentParticipants) {
+
+            throw new IllegalArgumentException(
+                    "Capacity cannot be below the participant count.");
+        }
+
+        this.courseTopic = courseTopic.trim();
+        this.meetingDateTime = meetingDateTime;
+        this.venue = venue.trim();
+        this.maxCapacity = maxCapacity;
     }
 
     /**
@@ -229,5 +211,34 @@ public class Group {
         return currentTime != null
                 && status == GroupStatus.OPEN
                 && meetingDateTime.isAfter(currentTime);
+    }
+
+    private void validateDetails(
+            String courseTopic,
+            LocalDateTime meetingDateTime,
+            String venue,
+            int maxCapacity) {
+
+        if (courseTopic == null || courseTopic.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Course topic cannot be empty.");
+        }
+
+        if (meetingDateTime == null ||
+                !meetingDateTime.isAfter(
+                        LocalDateTime.now(BAGHDAD))) {
+            throw new IllegalArgumentException(
+                    "Meeting time must be in the future.");
+        }
+
+        if (venue == null || venue.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Venue cannot be empty.");
+        }
+
+        if (maxCapacity < MIN_CAPACITY) {
+            throw new IllegalArgumentException(
+                    "Capacity must be at least two.");
+        }
     }
 }
