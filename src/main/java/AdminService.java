@@ -1,3 +1,7 @@
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Objects;
@@ -8,9 +12,76 @@ import java.util.Set;
  */
 public class AdminService {
 
+    public static final ZoneId BAGHDAD_ZONE = ZoneId.of("Asia/Baghdad");
+    public static final int MAX_REASON_LENGTH = 300;
+
+    /**
+     * Supported direct moderation actions.
+     */
+    public enum ModerationAction {
+        HIDE_ANNOUNCEMENT,
+        CANCEL_GROUP
+    }
+
+    /**
+     * Immutable audit entry recorded for each moderation action.
+     */
+    public static final class ModerationRecord {
+
+        private final ModerationAction action;
+        private final Long targetId;
+        private final Long adminId;
+        private final String reason;
+        private final LocalDateTime timestamp;
+
+        private ModerationRecord(ModerationAction action, Long targetId, Long adminId,
+                String reason, LocalDateTime timestamp) {
+            this.action = action;
+            this.targetId = targetId;
+            this.adminId = adminId;
+            this.reason = reason;
+            this.timestamp = timestamp;
+        }
+
+        /** Returns the moderation action type. */
+        public ModerationAction getAction() {
+            return action;
+        }
+
+        /** Returns the moderated announcement or study group ID. */
+        public Long getTargetId() {
+            return targetId;
+        }
+
+        /** Returns the administrator ID who performed the action. */
+        public Long getAdminId() {
+            return adminId;
+        }
+
+        /** Returns the moderation reason. */
+        public String getReason() {
+            return reason;
+        }
+
+        /** Returns the Asia/Baghdad timestamp of the action. */
+        public LocalDateTime getTimestamp() {
+            return timestamp;
+        }
+
+        @Override
+        public String toString() {
+            return "ModerationRecord{action=" + action
+                    + ", targetId=" + targetId
+                    + ", adminId=" + adminId
+                    + ", timestamp=" + timestamp + '}';
+        }
+    }
+
     private final ClubRepository clubRepository;
     private final GroupService groupService;
     private final Set<Long> adminIds;
+    private final Set<Long> hiddenAnnouncementIds;
+    private final List<ModerationRecord> moderationLog;
 
     /**
      * Creates an AdminService; rejects null dependencies or empty/invalid admin IDs.
@@ -23,6 +94,8 @@ public class AdminService {
                 groupService, "GroupService cannot be null.");
         validateAdminIds(adminIds);
         this.adminIds = Set.copyOf(adminIds);
+        this.hiddenAnnouncementIds = new HashSet<>();
+        this.moderationLog = new ArrayList<>();
     }
 
     /**
@@ -92,7 +165,7 @@ public class AdminService {
         }
         return clubRepository.archiveById(clubId);
     }
-    
+
     /**
      * Assigns a student as a club leader; rejects non-admins, invalid IDs, or archived/missing clubs.
      */
@@ -125,6 +198,91 @@ public class AdminService {
         return removed;
     }
 
+    /**
+     * Directly hides an announcement by ID and logs the action.
+     * Rejects non-admins, invalid IDs, or blank/oversized reasons; returns false if already hidden.
+     */
+    public synchronized boolean hideAnnouncement(Long adminId, Long announcementId,
+            String reason) {
+        requireAdmin(adminId);
+        requireValidId(announcementId, "Announcement ID");
+        String validatedReason = validateReason(reason);
+
+        boolean newlyHidden = hiddenAnnouncementIds.add(announcementId);
+        if (!newlyHidden) {
+            return false;
+        }
+        moderationLog.add(new ModerationRecord(
+                ModerationAction.HIDE_ANNOUNCEMENT,
+                announcementId,
+                adminId,
+                validatedReason,
+                LocalDateTime.now(BAGHDAD_ZONE)));
+        return true;
+    }
+
+    /**
+     * Directly hides the given announcement; rejects non-admins, null announcements, or invalid reasons.
+     */
+    public synchronized boolean hideAnnouncement(Long adminId, Announcement announcement,
+            String reason) {
+        requireAdmin(adminId);
+        if (announcement == null) {
+            throw new IllegalArgumentException("Announcement cannot be null.");
+        }
+        return hideAnnouncement(adminId, announcement.getAnnouncementId(), reason);
+    }
+
+    /**
+     * Returns true if the announcement has been hidden by an administrator.
+     */
+    public synchronized boolean isAnnouncementHidden(Long announcementId) {
+        if (isInvalidId(announcementId)) {
+            return false;
+        }
+        return hiddenAnnouncementIds.contains(announcementId);
+    }
+
+    /**
+     * Returns an unmodifiable snapshot of all hidden announcement IDs.
+     */
+    public synchronized Set<Long> getHiddenAnnouncementIds() {
+        return Set.copyOf(hiddenAnnouncementIds);
+    }
+
+    /**
+     * Directly cancels an inappropriate study group and logs the action.
+     * Rejects non-admins, invalid IDs/reasons, or missing groups; returns false if already cancelled.
+     */
+    public synchronized boolean cancelStudyGroup(Long adminId, Long groupId, String reason) {
+        requireAdmin(adminId);
+        requireValidId(groupId, "Group ID");
+        String validatedReason = validateReason(reason);
+
+        Group group = groupService.getGroupById(groupId)
+                .orElseThrow(() -> new NoSuchElementException("Study group not found."));
+        if (group.getStatus() == Group.GroupStatus.CANCELLED) {
+            return false;
+        }
+
+        group.cancel();
+        moderationLog.add(new ModerationRecord(
+                ModerationAction.CANCEL_GROUP,
+                groupId,
+                adminId,
+                validatedReason,
+                LocalDateTime.now(BAGHDAD_ZONE)));
+        return true;
+    }
+
+    /**
+     * Returns an unmodifiable copy of the moderation log; rejects non-admin callers.
+     */
+    public synchronized List<ModerationRecord> getModerationLog(Long adminId) {
+        requireAdmin(adminId);
+        return List.copyOf(moderationLog);
+    }
+
     private void requireAdmin(Long adminId) {
         if (!isAdmin(adminId)) {
             throw new SecurityException("Administrator privileges are required for this action.");
@@ -150,6 +308,15 @@ public class AdminService {
                 throw new IllegalArgumentException("Administrator IDs must be positive numbers.");
             }
         }
+    }
+
+    private String validateReason(String reason) {
+        if (reason == null || reason.isBlank() || reason.trim().length() > MAX_REASON_LENGTH) {
+            throw new IllegalArgumentException(
+                    "Moderation reason must be non-empty and within "
+                            + MAX_REASON_LENGTH + " characters.");
+        }
+        return reason.trim();
     }
 
     private Club findClubOrThrow(Long clubId) {
