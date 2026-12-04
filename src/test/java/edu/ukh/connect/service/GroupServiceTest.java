@@ -1,7 +1,11 @@
 package edu.ukh.connect.service;
 
 import edu.ukh.connect.model.Group;
-import edu.ukh.connect.repository.ClubRepository;
+import edu.ukh.connect.DatabaseTest;
+import edu.ukh.connect.model.Student;
+import edu.ukh.connect.repository.ParticipantRepository;
+import edu.ukh.connect.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -10,23 +14,60 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Protects the existing single-process study-group capacity rule. */
-class GroupServiceTest {
+/** Protects the transactional PostgreSQL study-group capacity rule. */
+class GroupServiceTest extends DatabaseTest {
+    @Autowired private GroupService service;
+    @Autowired private ParticipantRepository participants;
+    @Autowired private UserRepository users;
+
+    @Autowired private PlatformTransactionManager transactions;
 
     @Test
-    void fiveStudentsCompetingForTheFinalSeatProduceOneSuccessfulJoin() throws Exception {
-        GroupService service = new GroupService(new ClubRepository());
+    void rolledBackJoinReleasesTheSeatAndOrganizerEditsPersist() {
+        Long organizer = createStudent();
+        Long student = createStudent();
+        LocalDateTime meeting = LocalDateTime.now(AdminService.BAGHDAD_ZONE).plusDays(2);
+        Long id = service.createGroup("CSE301", meeting, "Library", 2, organizer, null).getId();
+        new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            assertTrue(service.joinGroup(id, student));
+            status.setRollbackOnly();
+        });
+        assertEquals(1, participants.count(id));
+        assertTrue(service.joinGroup(id, student));
+        assertFalse(service.joinGroup(id, student));
+        assertFalse(service.editGroup(id, student, "Changed", meeting, "Room 2", 3));
+        assertTrue(service.editGroup(id, organizer, "Changed", meeting, "Room 2", 3));
+        assertEquals(3, service.getGroupById(id).orElseThrow().getMaxCapacity());
+        assertFalse(service.leaveGroup(id, organizer));
+        assertTrue(service.leaveGroup(id, student));
+        assertTrue(service.cancelGroup(id, organizer));
+        assertFalse(service.joinGroup(id, student));
+        assertEquals(1, participants.count(id));
+    }
+
+    private Long createStudent() {
+        return users.saveAndFlush(new Student("Demo", "Science", 2, List.of(), List.of())).getUserId();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {2, 5})
+    void competingStudentsProduceOneSuccessfulJoin(int competitors) throws Exception {
         Group group = service.createGroup("CSE301", LocalDateTime.now(AdminService.BAGHDAD_ZONE)
-                .plusDays(1), "Study room", 2, 1L, null);
-        int competitors = 5;
+                .plusDays(1), "Study room", 2, createStudent(), null);
         CyclicBarrier start = new CyclicBarrier(competitors);
         List<Future<Boolean>> joins = new ArrayList<>();
         try (var pool = Executors.newFixedThreadPool(competitors)) {
             for (int i = 0; i < competitors; i++) {
-                long studentId = 2L + i;
+                long studentId = createStudent();
                 joins.add(pool.submit(() -> {
                     start.await(10, TimeUnit.SECONDS);
                     return service.joinGroup(group.getId(), studentId);
@@ -39,6 +80,7 @@ class GroupServiceTest {
                 }
             }
             assertEquals(1, successes);
+            assertEquals(group.getMaxCapacity(), participants.count(group.getId()));
         }
     }
 }

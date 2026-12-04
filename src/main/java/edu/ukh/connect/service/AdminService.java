@@ -1,21 +1,24 @@
 package edu.ukh.connect.service;
 
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import edu.ukh.connect.model.Announcement;
 import edu.ukh.connect.model.Club;
 import edu.ukh.connect.model.Group;
 import edu.ukh.connect.repository.ClubRepository;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.ArrayList;
-import java.util.HashSet;
+import edu.ukh.connect.repository.GroupRepository;
+import edu.ukh.connect.repository.ModerationRepository;
 import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.Objects;
 import java.util.Set;
 
 /**
  * Handles administrator club governance and direct content moderation (US-13, US-14).
  */
+@Service
+@Transactional
 public class AdminService {
 
     public static final ZoneId BAGHDAD_ZONE = ZoneId.of("Asia/Baghdad");
@@ -41,7 +44,7 @@ public class AdminService {
         private final String reason;
         private final LocalDateTime timestamp;
 
-        private ModerationRecord(ModerationAction action, Long targetId, Long adminId,
+        public ModerationRecord(ModerationAction action, Long targetId, Long adminId,
                 String reason, LocalDateTime timestamp) {
             this.action = action;
             this.targetId = targetId;
@@ -85,24 +88,14 @@ public class AdminService {
     }
 
     private final ClubRepository clubRepository;
-    private final GroupService groupService;
-    private final Set<Long> adminIds;
-    private final Set<Long> hiddenAnnouncementIds;
-    private final List<ModerationRecord> moderationLog;
+    private final GroupRepository groups;
+    private final ModerationRepository moderation;
 
-    /**
-     * Creates an AdminService; rejects null dependencies or empty/invalid admin IDs.
-     */
-    public AdminService(ClubRepository clubRepository, GroupService groupService,
-            Set<Long> adminIds) {
-        this.clubRepository = Objects.requireNonNull(
-                clubRepository, "ClubRepository cannot be null.");
-        this.groupService = Objects.requireNonNull(
-                groupService, "GroupService cannot be null.");
-        validateAdminIds(adminIds);
-        this.adminIds = Set.copyOf(adminIds);
-        this.hiddenAnnouncementIds = new HashSet<>();
-        this.moderationLog = new ArrayList<>();
+    /** Creates the service backed by persistent governance and audit records. */
+    public AdminService(ClubRepository clubRepository, GroupRepository groups, ModerationRepository moderation) {
+        this.clubRepository = clubRepository;
+        this.groups = groups;
+        this.moderation = moderation;
     }
 
     /**
@@ -112,7 +105,7 @@ public class AdminService {
         if (isInvalidId(userId)) {
             return false;
         }
-        return adminIds.contains(userId);
+        return moderation.isAdmin(userId);
     }
 
     /**
@@ -126,11 +119,10 @@ public class AdminService {
     /**
      * Creates and saves a new active club; rejects non-admins or invalid club fields.
      */
-    public synchronized Club createClub(Long adminId, String name,
+    public Club createClub(Long adminId, String name,
             String category, String description) {
         requireAdmin(adminId);
-        Long nextId = nextAvailableClubId();
-        Club club = new Club(nextId, name, category, description);
+        Club club = new Club(name, category, description);
         return clubRepository.save(club);
     }
 
@@ -138,7 +130,7 @@ public class AdminService {
      * Updates an active club while keeping existing members and leaders.
      * Rejects non-admins, missing/archived clubs, or invalid inputs before saving.
      */
-    public synchronized Club editClub(Long adminId, Long clubId, String newName,
+    public Club editClub(Long adminId, Long clubId, String newName,
             String newCategory, String newDescription) {
         requireAdmin(adminId);
         requireValidId(clubId, "Club ID");
@@ -148,21 +140,14 @@ public class AdminService {
             throw new IllegalStateException("Cannot edit an archived club.");
         }
 
-        Club updated = new Club(existing.getClubId(), newName, newCategory, newDescription);
-        for (Long memberId : existing.getMemberIds()) {
-            updated.addMember(memberId);
-        }
-        for (Long leaderId : existing.getLeaderIds()) {
-            updated.assignLeader(leaderId);
-        }
-
-        return clubRepository.save(updated);
+        existing.setDetails(newName, newCategory, newDescription);
+        return existing;
     }
 
     /**
      * Archives an active club; rejects non-admins, invalid IDs, or missing clubs.
      */
-    public synchronized boolean archiveClub(Long adminId, Long clubId) {
+    public boolean archiveClub(Long adminId, Long clubId) {
         requireAdmin(adminId);
         requireValidId(clubId, "Club ID");
 
@@ -176,7 +161,7 @@ public class AdminService {
     /**
      * Assigns a student as a club leader; rejects non-admins, invalid IDs, or archived/missing clubs.
      */
-    public synchronized boolean assignClubLeader(Long adminId, Long clubId, Long studentId) {
+    public boolean assignClubLeader(Long adminId, Long clubId, Long studentId) {
         requireAdmin(adminId);
         requireValidId(clubId, "Club ID");
         requireValidId(studentId, "Student ID");
@@ -192,7 +177,7 @@ public class AdminService {
     /**
      * Removes a student's club leadership; rejects non-admins, invalid IDs, or missing clubs.
      */
-    public synchronized boolean removeClubLeader(Long adminId, Long clubId, Long studentId) {
+    public boolean removeClubLeader(Long adminId, Long clubId, Long studentId) {
         requireAdmin(adminId);
         requireValidId(clubId, "Club ID");
         requireValidId(studentId, "Student ID");
@@ -209,29 +194,20 @@ public class AdminService {
      * Directly hides an announcement by ID and logs the action.
      * Rejects non-admins, invalid IDs, or blank/oversized reasons; returns false if already hidden.
      */
-    public synchronized boolean hideAnnouncement(Long adminId, Long announcementId,
+    public boolean hideAnnouncement(Long adminId, Long announcementId,
             String reason) {
         requireAdmin(adminId);
         requireValidId(announcementId, "Announcement ID");
         String validatedReason = validateReason(reason);
 
-        boolean newlyHidden = hiddenAnnouncementIds.add(announcementId);
-        if (!newlyHidden) {
-            return false;
-        }
-        moderationLog.add(new ModerationRecord(
-                ModerationAction.HIDE_ANNOUNCEMENT,
-                announcementId,
-                adminId,
-                validatedReason,
-                LocalDateTime.now(BAGHDAD_ZONE)));
-        return true;
+        return moderation.hide(new ModerationRecord(ModerationAction.HIDE_ANNOUNCEMENT,
+                announcementId, adminId, validatedReason, LocalDateTime.now(BAGHDAD_ZONE)));
     }
 
     /**
      * Directly hides the given announcement; rejects non-admins, null announcements, or invalid reasons.
      */
-    public synchronized boolean hideAnnouncement(Long adminId, Announcement announcement,
+    public boolean hideAnnouncement(Long adminId, Announcement announcement,
             String reason) {
         requireAdmin(adminId);
         if (announcement == null) {
@@ -243,18 +219,18 @@ public class AdminService {
     /**
      * Returns true if the announcement has been hidden by an administrator.
      */
-    public synchronized boolean isAnnouncementHidden(Long announcementId) {
+    public boolean isAnnouncementHidden(Long announcementId) {
         if (isInvalidId(announcementId)) {
             return false;
         }
-        return hiddenAnnouncementIds.contains(announcementId);
+        return moderation.isHidden(announcementId);
     }
 
     /**
      * Returns an unmodifiable snapshot of all hidden announcement IDs.
      */
-    public synchronized Set<Long> getHiddenAnnouncementIds() {
-        return Set.copyOf(hiddenAnnouncementIds);
+    public Set<Long> getHiddenAnnouncementIds() {
+        return moderation.hiddenIds();
     }
 
     /**
@@ -262,12 +238,12 @@ public class AdminService {
      * Rejects non-admins, invalid IDs/reasons, missing groups, or non-active groups;
      * returns false if already cancelled.
      */
-    public synchronized boolean cancelStudyGroup(Long adminId, Long groupId, String reason) {
+    public boolean cancelStudyGroup(Long adminId, Long groupId, String reason) {
         requireAdmin(adminId);
         requireValidId(groupId, "Group ID");
         String validatedReason = validateReason(reason);
 
-        Group group = groupService.getGroupById(groupId)
+        Group group = groups.lockById(groupId)
                 .orElseThrow(() -> new NoSuchElementException("Study group not found."));
         LocalDateTime now = LocalDateTime.now(BAGHDAD_ZONE);
         if (group.getStatus(0, now) == Group.GroupStatus.CANCELLED) {
@@ -275,7 +251,7 @@ public class AdminService {
         }
 
         group.cancel();
-        moderationLog.add(new ModerationRecord(
+        moderation.recordGroupAction(new ModerationRecord(
                 ModerationAction.CANCEL_GROUP,
                 groupId,
                 adminId,
@@ -288,12 +264,12 @@ public class AdminService {
      * Archives a study group and logs the action.
      * Rejects non-admins, invalid IDs/reasons, or missing groups; returns false if already archived.
      */
-    public synchronized boolean archiveStudyGroup(Long adminId, Long groupId, String reason) {
+    public boolean archiveStudyGroup(Long adminId, Long groupId, String reason) {
         requireAdmin(adminId);
         requireValidId(groupId, "Group ID");
         String validatedReason = validateReason(reason);
 
-        Group group = groupService.getGroupById(groupId)
+        Group group = groups.lockById(groupId)
                 .orElseThrow(() -> new NoSuchElementException("Study group not found."));
         LocalDateTime now = LocalDateTime.now(BAGHDAD_ZONE);
         if (group.getStatus(0, now) == Group.GroupStatus.ARCHIVED) {
@@ -301,7 +277,7 @@ public class AdminService {
         }
 
         group.archive();
-        moderationLog.add(new ModerationRecord(
+        moderation.recordGroupAction(new ModerationRecord(
                 ModerationAction.ARCHIVE_GROUP,
                 groupId,
                 adminId,
@@ -313,9 +289,9 @@ public class AdminService {
     /**
      * Returns an unmodifiable copy of the moderation log; rejects non-admin callers.
      */
-    public synchronized List<ModerationRecord> getModerationLog(Long adminId) {
+    public List<ModerationRecord> getModerationLog(Long adminId) {
         requireAdmin(adminId);
-        return List.copyOf(moderationLog);
+        return moderation.history();
     }
 
     private void requireAdmin(Long adminId) {
@@ -334,17 +310,6 @@ public class AdminService {
         return id == null || id < Club.MIN_ID;
     }
 
-    private void validateAdminIds(Set<Long> ids) {
-        if (ids == null || ids.isEmpty()) {
-            throw new IllegalArgumentException("At least one administrator ID is required.");
-        }
-        for (Long id : ids) {
-            if (isInvalidId(id)) {
-                throw new IllegalArgumentException("Administrator IDs must be positive numbers.");
-            }
-        }
-    }
-
     private String validateReason(String reason) {
         if (reason == null || reason.isBlank() || reason.trim().length() > MAX_REASON_LENGTH) {
             throw new IllegalArgumentException(
@@ -355,17 +320,8 @@ public class AdminService {
     }
 
     private Club findClubOrThrow(Long clubId) {
-        return clubRepository.findById(clubId)
+        return clubRepository.lockById(clubId)
                 .orElseThrow(() -> new NoSuchElementException("Club not found."));
     }
 
-    private Long nextAvailableClubId() {
-        long maxId = 0L;
-        for (Club club : clubRepository.findAll()) {
-            if (club.getClubId() > maxId) {
-                maxId = club.getClubId();
-            }
-        }
-        return maxId + 1L;
-    }
 }
