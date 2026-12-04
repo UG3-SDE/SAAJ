@@ -1,43 +1,63 @@
 import java.time.LocalDateTime;
-import java.util.Objects;
+import java.time.ZoneId;
 
 public class Group {
+
+    private static final ZoneId BAGHDAD =
+        ZoneId.of("Asia/Baghdad");
+
+    public static final int MIN_CAPACITY = 2;
 
     private Long id;
     private String courseTopic;
     private LocalDateTime meetingDateTime;
     private String venue;
     private int maxCapacity;
-    private Long organizerId;
-    private Long clubId;
+    private final Long organizerId;
+    private final Long clubId;
     private GroupStatus status;
 
-    // Constructor
+    /**
+     * Creates a new active study group.
+     */
     public Group(
-        String courseTopic,
-        LocalDateTime meetingDateTime,
-        String venue,
-        int maxCapacity,
-        Long organizerId,
-        Long clubId,
-        GroupStatus status) {
+            String courseTopic,
+            LocalDateTime meetingDateTime,
+            String venue,
+            int maxCapacity,
+            Long organizerId,
+            Long clubId) {
 
-        setCourseTopic(courseTopic);
-        setMeetingDateTime(meetingDateTime);
-        setVenue(venue);
-        setMaxCapacity(maxCapacity);
+        validateDetails(
+                courseTopic, meetingDateTime,
+                venue, maxCapacity);
 
-        this.organizerId = Objects.requireNonNull(
-            organizerId, "Organizer ID cannot be null");
+        this.courseTopic = courseTopic.trim();
+        this.meetingDateTime = meetingDateTime;
+        this.venue = venue.trim();
+        this.maxCapacity = maxCapacity;
 
+        if (organizerId == null || organizerId <= 0) {
+            throw new IllegalArgumentException(
+                    "Organizer ID must be positive.");
+        }
+
+        if (clubId != null && clubId <= 0) {
+            throw new IllegalArgumentException(
+                    "Club ID must be positive.");
+        }
+
+        this.organizerId = organizerId;
         this.clubId = clubId;
-        this.status = GroupStatus.ACTIVE;
-    
+        this.status = GroupStatus.OPEN;
     }
 
     public enum GroupStatus {
-        ACTIVE,
-        CANCELLED
+        OPEN,
+        FULL,
+        CANCELLED,
+        PAST,
+        ARCHIVED
     }
 
 
@@ -71,8 +91,32 @@ public class Group {
         return clubId;
     }
 
-    public GroupStatus getStatus() {
-        return status;
+    /**
+     * Determines the current study group status.
+     */
+    public GroupStatus getStatus(
+            int currentParticipants,
+            LocalDateTime currentTime) {
+
+        if (currentParticipants < 0 || currentTime == null) {
+            throw new IllegalArgumentException(
+                    "Invalid participant count or time.");
+        }
+
+        if (status == GroupStatus.ARCHIVED ||
+                status == GroupStatus.CANCELLED) {
+            return status;
+        }
+
+        if (!meetingDateTime.isAfter(currentTime)) {
+            return GroupStatus.PAST;
+        }
+
+        if (currentParticipants >= maxCapacity) {
+            return GroupStatus.FULL;
+        }
+
+        return GroupStatus.OPEN;
     }
 
     
@@ -87,38 +131,6 @@ public class Group {
         this.id = id;
     }
 
-    public void setCourseTopic(String courseTopic) {
-        if (courseTopic == null || courseTopic.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Course topic cannot be empty");
-        }
-
-        this.courseTopic = courseTopic;
-    }
-
-    public void setMeetingDateTime(LocalDateTime meetingDateTime) {
-        this.meetingDateTime = Objects.requireNonNull(
-                meetingDateTime, "Meeting date and time cannot be null");
-    }
-
-    public void setVenue(String venue) {
-        if (venue == null || venue.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Venue cannot be empty");
-        }
-
-        this.venue = venue;
-    }
-
-    public void setMaxCapacity(int maxCapacity) {
-        if (maxCapacity <= 0) {
-            throw new IllegalArgumentException(
-                    "Maximum capacity must be greater than zero");
-        }
-
-        this.maxCapacity = maxCapacity;
-    }
-
 
     // BUSINESS LOGIC
 
@@ -128,31 +140,105 @@ public class Group {
                 && currentParticipants < maxCapacity;
     }
 
-    // Checks whether the group is active and has not ended.
+    /**
+     * Checks whether another participant can join.
+     * Does not reserve the seat.
+     */
     public boolean isJoinable(
             int currentParticipants,
             LocalDateTime currentTime) {
 
-        return status == GroupStatus.ACTIVE
-                && meetingDateTime.isAfter(currentTime)
+        return isActive(currentTime)
                 && hasAvailableSeat(currentParticipants);
     }
 
-    // Update the study group's information.
+    /**
+     * Updates group details without exceeding capacity.
+     */
     public void updateDetails(
+            String courseTopic,
+            LocalDateTime meetingDateTime,
+            String venue,
+            int maxCapacity,
+            int currentParticipants) {
+
+        if (!isActive(LocalDateTime.now(BAGHDAD))) {
+            throw new IllegalStateException(
+                    "Only active groups can be edited.");
+        }
+
+        validateDetails(
+                courseTopic, meetingDateTime,
+                venue, maxCapacity);
+
+        if (currentParticipants < 0 ||
+                maxCapacity < currentParticipants) {
+
+            throw new IllegalArgumentException(
+                    "Capacity cannot be below the participant count.");
+        }
+
+        this.courseTopic = courseTopic.trim();
+        this.meetingDateTime = meetingDateTime;
+        this.venue = venue.trim();
+        this.maxCapacity = maxCapacity;
+    }
+
+    /**
+     * Cancels an active study group.
+     */
+    public void cancel() {
+        if (!isActive(LocalDateTime.now(BAGHDAD))) {
+            throw new IllegalStateException(
+                    "Only active groups can be cancelled.");
+        }
+
+        this.status = GroupStatus.CANCELLED;
+    }
+
+    /**
+     * Archives the study group.
+     * Administrator authorization is checked by the service.
+     */
+    public void archive() {
+        this.status = GroupStatus.ARCHIVED;
+    }
+
+    /**
+     * Checks whether the group is still active.
+     */
+    public boolean isActive(LocalDateTime currentTime) {
+        return currentTime != null
+                && status == GroupStatus.OPEN
+                && meetingDateTime.isAfter(currentTime);
+    }
+
+    private void validateDetails(
             String courseTopic,
             LocalDateTime meetingDateTime,
             String venue,
             int maxCapacity) {
 
-        setCourseTopic(courseTopic);
-        setMeetingDateTime(meetingDateTime);
-        setVenue(venue);
-        setMaxCapacity(maxCapacity);
-    }
+        if (courseTopic == null || courseTopic.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Course topic cannot be empty.");
+        }
 
-    // Cancel the study group
-    public void cancel() {
-        this.status = GroupStatus.CANCELLED;
+        if (meetingDateTime == null ||
+                !meetingDateTime.isAfter(
+                        LocalDateTime.now(BAGHDAD))) {
+            throw new IllegalArgumentException(
+                    "Meeting time must be in the future.");
+        }
+
+        if (venue == null || venue.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Venue cannot be empty.");
+        }
+
+        if (maxCapacity < MIN_CAPACITY) {
+            throw new IllegalArgumentException(
+                    "Capacity must be at least two.");
+        }
     }
 }

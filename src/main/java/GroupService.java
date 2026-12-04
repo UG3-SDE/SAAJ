@@ -29,7 +29,7 @@ public class GroupService {
         }
         validateDetails(courseTopic, meetingDateTime, venue, maxCapacity);
         Group group = new Group(courseTopic, meetingDateTime, venue, maxCapacity,
-                organizerId, clubId, Group.GroupStatus.ACTIVE);
+            organizerId, clubId);
         long id = nextId++;
         group.setId(id);
         groups.put(id, group);
@@ -54,8 +54,7 @@ public class GroupService {
         String term = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
         LocalDateTime now = LocalDateTime.now(BAGHDAD);
         return groups.values().stream()
-                .filter(g -> g.getStatus() == Group.GroupStatus.ACTIVE)
-                .filter(g -> g.getMeetingDateTime().isAfter(now))
+                .filter(g -> g.isActive(now))
                 .filter(g -> clubId == null || clubId.equals(g.getClubId()))
                 .filter(g -> !availableOnly || g.hasAvailableSeat(participants.get(g.getId()).size()))
                 .filter(g -> g.getCourseTopic().toLowerCase(Locale.ROOT).contains(term)
@@ -75,26 +74,36 @@ public class GroupService {
     }
 
     public synchronized boolean leaveGroup(Long groupId, Long studentId) {
+
         Group group = groups.get(groupId);
-        if (group == null || group.getOrganizerId().equals(studentId)
-                || group.getStatus() != Group.GroupStatus.ACTIVE
-                || !group.getMeetingDateTime().isAfter(LocalDateTime.now(BAGHDAD))) {
+
+        if (group == null
+                || group.getOrganizerId().equals(studentId)
+                || !group.isActive(LocalDateTime.now(BAGHDAD))) {
             return false;
         }
+
         return participants.get(groupId).remove(studentId);
     }
 
     public synchronized boolean editGroup(Long groupId, Long requesterId, String courseTopic,
             LocalDateTime meetingDateTime, String venue, int maxCapacity) {
         Group group = groups.get(groupId);
+        
         if (!canManage(group, requesterId)) {
             return false;
         }
+
         validateDetails(courseTopic, meetingDateTime, venue, maxCapacity);
         if (maxCapacity < participants.get(groupId).size()) {
             throw new IllegalArgumentException("Capacity is below the participant count.");
         }
-        group.updateDetails(courseTopic, meetingDateTime, venue, maxCapacity);
+        group.updateDetails(
+            courseTopic,
+            meetingDateTime,
+            venue,
+            maxCapacity,
+            participants.get(groupId).size());
         return true;
     }
 
@@ -114,9 +123,10 @@ public class GroupService {
     }
 
     private boolean canManage(Group group, Long requesterId) {
-        return group != null && group.getOrganizerId().equals(requesterId)
-                && group.getStatus() == Group.GroupStatus.ACTIVE
-                && group.getMeetingDateTime().isAfter(LocalDateTime.now(BAGHDAD));
+
+        return group != null
+                && group.getOrganizerId().equals(requesterId)
+                && group.isActive(LocalDateTime.now(BAGHDAD));
     }
 
     private void validateDetails(String topic, LocalDateTime time, String venue, int capacity) {
