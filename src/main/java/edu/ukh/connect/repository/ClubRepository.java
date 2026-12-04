@@ -1,3 +1,6 @@
+package edu.ukh.connect.repository;
+
+import edu.ukh.connect.model.Club;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;

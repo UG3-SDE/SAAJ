@@ -1,3 +1,9 @@
+package edu.ukh.connect.service;
+
+import edu.ukh.connect.model.Announcement;
+import edu.ukh.connect.model.Club;
+import edu.ukh.connect.model.Group;
+import edu.ukh.connect.repository.ClubRepository;
 import java.time.LocalDateTime;
 import java.util.Set;
 import org.junit.jupiter.api.Test;

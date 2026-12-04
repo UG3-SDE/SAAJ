@@ -1,3 +1,7 @@
+package edu.ukh.connect.service;
+
+import edu.ukh.connect.model.Group;
+import edu.ukh.connect.repository.ClubRepository;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;

@@ -1,3 +1,5 @@
+package edu.ukh.connect.model;
+
 import java.time.LocalDateTime;
 
 public class ClubMembership {

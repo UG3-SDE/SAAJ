@@ -1,3 +1,5 @@
+package edu.ukh.connect.model;
+
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
