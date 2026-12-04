@@ -45,12 +45,15 @@ public class Group {
 
         this.organizerId = organizerId;
         this.clubId = clubId;
-        this.status = GroupStatus.ACTIVE;
+        this.status = GroupStatus.OPEN;
     }
 
     public enum GroupStatus {
-        ACTIVE,
-        CANCELLED
+        OPEN,
+        FULL,
+        CANCELLED,
+        PAST,
+        ARCHIVED
     }
 
 
@@ -84,8 +87,32 @@ public class Group {
         return clubId;
     }
 
-    public GroupStatus getStatus() {
-        return status;
+    /**
+     * Determines the current study group status.
+     */
+    public GroupStatus getStatus(
+            int currentParticipants,
+            LocalDateTime currentTime) {
+
+        if (currentParticipants < 0 || currentTime == null) {
+            throw new IllegalArgumentException(
+                    "Invalid participant count or time.");
+        }
+
+        if (status == GroupStatus.ARCHIVED ||
+                status == GroupStatus.CANCELLED) {
+            return status;
+        }
+
+        if (!meetingDateTime.isAfter(currentTime)) {
+            return GroupStatus.PAST;
+        }
+
+        if (currentParticipants >= maxCapacity) {
+            return GroupStatus.FULL;
+        }
+
+        return GroupStatus.OPEN;
     }
 
     
@@ -150,13 +177,15 @@ public class Group {
                 && currentParticipants < maxCapacity;
     }
 
-    // Checks whether the group is active and has not ended.
+    /**
+     * Checks whether another participant can join.
+     * Does not reserve the seat.
+     */
     public boolean isJoinable(
             int currentParticipants,
             LocalDateTime currentTime) {
 
-        return status == GroupStatus.ACTIVE
-                && meetingDateTime.isAfter(currentTime)
+        return isActive(currentTime)
                 && hasAvailableSeat(currentParticipants);
     }
 
@@ -173,8 +202,32 @@ public class Group {
         setMaxCapacity(maxCapacity);
     }
 
-    // Cancel the study group
+    /**
+     * Cancels an active study group.
+     */
     public void cancel() {
+        if (!isActive(LocalDateTime.now(BAGHDAD))) {
+            throw new IllegalStateException(
+                    "Only active groups can be cancelled.");
+        }
+
         this.status = GroupStatus.CANCELLED;
+    }
+
+    /**
+     * Archives the study group.
+     * Administrator authorization is checked by the service.
+     */
+    public void archive() {
+        this.status = GroupStatus.ARCHIVED;
+    }
+
+    /**
+     * Checks whether the group is still active.
+     */
+    public boolean isActive(LocalDateTime currentTime) {
+        return currentTime != null
+                && status == GroupStatus.OPEN
+                && meetingDateTime.isAfter(currentTime);
     }
 }
