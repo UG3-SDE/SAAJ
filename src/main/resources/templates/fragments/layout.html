@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<header th:fragment="header" class="site-header">
+    <div class="header-inner">
+        <a class="brand" th:href="@{/}">UKH Connect</a>
+        <nav class="nav-links" aria-label="Primary navigation">
+            <a th:href="@{/}">Home</a>
+            <a th:href="@{/about}">About &amp; Disclaimer</a>
+        </nav>
+    </div>
+</header>
+
+<footer th:fragment="footer" class="site-footer">
+    <div class="footer-inner">
+        <strong>UKH Connect — Student Coursework Prototype (CSE301 Team SAAJ).</strong>
+        Synthetic demo data only; not an official University of Kurdistan Hewl&ecirc;r IT service.
+    </div>
+</footer>
+</body>
+</html>

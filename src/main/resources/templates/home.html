@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UKH Connect — Campus Clubs &amp; Study Groups</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body>
+<div th:replace="~{fragments/layout :: header}"></div>
+
+<main class="container">
+    <section class="hero">
+        <h1>Welcome to UKH Connect</h1>
+        <p class="muted">
+            Discover active University of Kurdistan Hewl&ecirc;r student clubs and course-based study groups
+            scheduled in Asia/Baghdad time.
+        </p>
+    </section>
+
+    <section class="stats-grid" aria-label="Platform summary">
+        <div class="stat-card">
+            <div class="muted">Active Campus Clubs</div>
+            <div class="stat-value" th:text="${activeClubCount}">0</div>
+        </div>
+        <div class="stat-card">
+            <div class="muted">Upcoming Study Groups</div>
+            <div class="stat-value" th:text="${upcomingGroupCount}">0</div>
+        </div>
+    </section>
+
+    <section aria-label="Featured active clubs">
+        <h2>Active Campus Clubs</h2>
+        <div class="card-grid">
+            <article class="card" th:each="club : ${activeClubs}">
+                <span class="badge" th:text="${club.category}">Category</span>
+                <h3 th:text="${club.name}">Club Name</h3>
+                <p class="muted" th:text="${club.description}">Club description</p>
+                <p class="muted">
+                    Members: <strong th:text="${club.memberCount}">0</strong>
+                </p>
+            </article>
+        </div>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>
