@@ -4,8 +4,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Coordinates administrator club governance and direct content moderation
- * for UKH Connect (US-13, US-14, NFR-04, NFR-06).
+ * Handles administrator club governance and direct content moderation (US-13, US-14).
  */
 public class AdminService {
 
@@ -14,13 +13,7 @@ public class AdminService {
     private final Set<Long> adminIds;
 
     /**
-     * Creates an AdminService backed by the given repositories and authorized admin IDs.
-     *
-     * @param clubRepository repository storing campus clubs
-     * @param groupService   service managing campus study groups
-     * @param adminIds       non-empty set of positive administrator user IDs
-     * @throws NullPointerException     if clubRepository or groupService is null
-     * @throws IllegalArgumentException if adminIds is null, empty, or contains an invalid ID
+     * Creates an AdminService; rejects null dependencies or empty/invalid admin IDs.
      */
     public AdminService(ClubRepository clubRepository, GroupService groupService,
             Set<Long> adminIds) {
@@ -33,10 +26,7 @@ public class AdminService {
     }
 
     /**
-     * Checks whether the given user ID belongs to an authorized administrator.
-     *
-     * @param userId ID of the user to check
-     * @return true if the user is an administrator; false if null, invalid, or not an admin
+     * Checks whether the user ID belongs to an authorized administrator.
      */
     public boolean isAdmin(Long userId) {
         if (isInvalidId(userId)) {
@@ -46,11 +36,7 @@ public class AdminService {
     }
 
     /**
-     * Returns all clubs in the system, including archived clubs, for administration.
-     *
-     * @param adminId ID of the requesting administrator
-     * @return sorted list of all clubs
-     * @throws SecurityException if the requester is not an authorized administrator
+     * Returns all clubs including archived ones; rejects non-admin callers.
      */
     public List<Club> getAllClubs(Long adminId) {
         requireAdmin(adminId);
@@ -58,15 +44,7 @@ public class AdminService {
     }
 
     /**
-     * Creates and saves a new active campus club (US-13 AC1).
-     *
-     * @param adminId     ID of the requesting administrator
-     * @param name        club display name
-     * @param category    club category
-     * @param description club description
-     * @return the newly created and saved Club
-     * @throws SecurityException        if the requester is not an authorized administrator
-     * @throws IllegalArgumentException if name, category, or description fails validation
+     * Creates and saves a new active club; rejects non-admins or invalid club fields.
      */
     public synchronized Club createClub(Long adminId, String name,
             String category, String description) {
@@ -77,19 +55,8 @@ public class AdminService {
     }
 
     /**
-     * Updates an active club's name, category, and description while preserving its
-     * members and leaders (US-13 AC1). Validates all inputs before saving any change.
-     *
-     * @param adminId        ID of the requesting administrator
-     * @param clubId         ID of the club to edit
-     * @param newName        updated club name
-     * @param newCategory    updated club category
-     * @param newDescription updated club description
-     * @return the updated and saved Club
-     * @throws SecurityException        if the requester is not an authorized administrator
-     * @throws IllegalArgumentException if clubId or any updated field is invalid
-     * @throws NoSuchElementException   if no club exists with the given ID
-     * @throws IllegalStateException    if the club is already archived
+     * Updates an active club while keeping existing members and leaders.
+     * Rejects non-admins, missing/archived clubs, or invalid inputs before saving.
      */
     public synchronized Club editClub(Long adminId, Long clubId, String newName,
             String newCategory, String newDescription) {
@@ -101,7 +68,6 @@ public class AdminService {
             throw new IllegalStateException("Cannot edit an archived club.");
         }
 
-        // Validate all new fields via a fresh Club before replacing the stored record.
         Club updated = new Club(existing.getClubId(), newName, newCategory, newDescription);
         for (Long memberId : existing.getMemberIds()) {
             updated.addMember(memberId);
@@ -114,14 +80,7 @@ public class AdminService {
     }
 
     /**
-     * Archives an active club so it is hidden from student discovery and joins (US-13 AC1).
-     *
-     * @param adminId ID of the requesting administrator
-     * @param clubId  ID of the club to archive
-     * @return true if the club was archived; false if it was already archived
-     * @throws SecurityException        if the requester is not an authorized administrator
-     * @throws IllegalArgumentException if clubId is null or not positive
-     * @throws NoSuchElementException   if no club exists with the given ID
+     * Archives an active club; rejects non-admins, invalid IDs, or missing clubs.
      */
     public synchronized boolean archiveClub(Long adminId, Long clubId) {
         requireAdmin(adminId);
