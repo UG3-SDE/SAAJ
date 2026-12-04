@@ -92,6 +92,38 @@ public class AdminService {
         }
         return clubRepository.archiveById(clubId);
     }
+    
+    /**
+     * Assigns a student as a club leader; rejects non-admins, invalid IDs, or archived/missing clubs.
+     */
+    public synchronized boolean assignClubLeader(Long adminId, Long clubId, Long studentId) {
+        requireAdmin(adminId);
+        requireValidId(clubId, "Club ID");
+        requireValidId(studentId, "Student ID");
+
+        Club club = findClubOrThrow(clubId);
+        boolean assigned = club.assignLeader(studentId);
+        if (assigned) {
+            clubRepository.save(club);
+        }
+        return assigned;
+    }
+
+    /**
+     * Removes a student's club leadership; rejects non-admins, invalid IDs, or missing clubs.
+     */
+    public synchronized boolean removeClubLeader(Long adminId, Long clubId, Long studentId) {
+        requireAdmin(adminId);
+        requireValidId(clubId, "Club ID");
+        requireValidId(studentId, "Student ID");
+
+        Club club = findClubOrThrow(clubId);
+        boolean removed = club.removeLeader(studentId);
+        if (removed) {
+            clubRepository.save(club);
+        }
+        return removed;
+    }
 
     private void requireAdmin(Long adminId) {
         if (!isAdmin(adminId)) {
