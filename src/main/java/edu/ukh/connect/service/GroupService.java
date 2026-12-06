@@ -84,6 +84,7 @@ public class GroupService {
                 && participants.add(groupId, studentId);
     }
 
+    /** Returns true only when a participant other than the organizer releases a seat in an active group. */
     public boolean leaveGroup(Long groupId, Long studentId) {
 
         Group group = groupId == null ? null : groups.lockById(groupId).orElse(null);
@@ -97,6 +98,11 @@ public class GroupService {
         return participants.remove(groupId, studentId);
     }
 
+    /**
+     * Updates group details if the requester organizes the active group, otherwise returns false.
+     *
+     * @throws IllegalArgumentException if the details are invalid or capacity is below the occupied seat count
+     */
     public boolean editGroup(Long groupId, Long requesterId, String courseTopic,
             LocalDateTime meetingDateTime, String venue, int maxCapacity) {
         Group group = groupId == null ? null : groups.lockById(groupId).orElse(null);
@@ -119,6 +125,7 @@ public class GroupService {
         return true;
     }
 
+    /** Cancels an active group and returns true, or returns false if the group is unavailable or the requester is not its organizer. */
     public boolean cancelGroup(Long groupId, Long requesterId) {
         Group group = groupId == null ? null : groups.lockById(groupId).orElse(null);
         if (!canManage(group, requesterId)) {
