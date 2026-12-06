@@ -24,7 +24,8 @@ jobs:
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       UKH_TEST_DB_URL: jdbc:postgresql://127.0.0.1:5432/ukh_test
-      UKH_TEST_DB_USER: postgres
+      UKH_TEST_DB_APPROVED_ENDPOINT: 127.0.0.1:5432
+      UKH_TEST_DB_USER: ukh_test_runner
       UKH_TEST_DB_PASSWORD: ""
     steps:
       - uses: actions/checkout@v7
@@ -33,4 +34,11 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - name: Prepare restricted database test role
+        run: |
+          psql -h 127.0.0.1 -U postgres -d ukh_test -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE ukh_test_runner LOGIN;
+          GRANT CONNECT, CREATE ON DATABASE ukh_test TO ukh_test_runner;
+          COMMENT ON DATABASE ukh_test IS 'UKH Connect disposable test database';
+          SQL
       - run: mvn --batch-mode --no-transfer-progress verify

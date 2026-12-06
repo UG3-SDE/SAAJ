@@ -16,7 +16,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
@@ -29,23 +28,24 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Starts two independent application contexts against the same migrated PostgreSQL schema. */
 class PersistenceRestartTest {
-    private final String schema = "restart_" + UUID.randomUUID().toString().replace("-", "");
-
-    private ServletWebServerApplicationContext start() {
+    private ServletWebServerApplicationContext start(TestDatabase database) {
         return (ServletWebServerApplicationContext) new SpringApplicationBuilder(UkhConnectApplication.class)
-                .profiles("test").run("--server.port=0", "--server.address=127.0.0.1",
-                        "--spring.flyway.schemas=" + schema,
-                        "--spring.jpa.properties.hibernate.default_schema=" + schema,
-                        "--spring.datasource.hikari.connection-init-sql=set search_path to " + schema);
+                .initializers(database::configure).profiles("test").run("--server.port=0", "--server.address=127.0.0.1");
     }
 
     @Test
     void committedDataAndHomepageSurviveRestart() throws Exception {
+        try (var database = new TestDatabase().create()) {
+            verifyRestart(database);
+        }
+    }
+
+    private void verifyRestart(TestDatabase database) throws Exception {
         Long clubId;
         Long userId;
         Long announcementId;
         Long groupId;
-        try (var first = start()) {
+        try (var first = start(database)) {
             JdbcTemplate sql = first.getBean(JdbcTemplate.class);
             Student student = new Student("Demo lead", "Engineering", 3, List.of("CSE301"), List.of("Chess"));
             userId = first.getBean(UserRepository.class).saveAndFlush(student).getUserId();
@@ -75,7 +75,7 @@ class PersistenceRestartTest {
             });
         }
 
-        try (var second = start()) {
+        try (var second = start(database)) {
             Student saved = (Student) second.getBean(UserRepository.class).findById(userId).orElseThrow();
             assertEquals(List.of("CSE301"), saved.getCourses());
             assertEquals(List.of("Chess"), saved.getInterests());

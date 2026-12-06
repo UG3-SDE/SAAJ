@@ -15,7 +15,10 @@ As a local PostgreSQL administrator, create a password-protected application rol
 ```sh
 createuser -h localhost -U postgres --pwprompt ukh_app
 createdb -h localhost -U postgres --owner=ukh_app ukh_dev
-createdb -h localhost -U postgres --owner=ukh_app ukh_test
+createuser -h localhost -U postgres --pwprompt ukh_test_runner
+createdb -h localhost -U postgres ukh_test
+psql -h localhost -U postgres -d ukh_test -c "GRANT CONNECT, CREATE ON DATABASE ukh_test TO ukh_test_runner"
+psql -h localhost -U postgres -d ukh_test -c "COMMENT ON DATABASE ukh_test IS 'UKH Connect disposable test database'"
 ```
 
 Set the following variables in the terminal that will run Maven. This example uses PowerShell 7. On other shells, export the same names and values and enter the password privately.
@@ -25,8 +28,9 @@ $env:UKH_DB_URL = 'jdbc:postgresql://localhost:5432/ukh_dev'
 $env:UKH_DB_USER = 'ukh_app'
 $env:UKH_DB_PASSWORD = Read-Host 'Local PostgreSQL password' -MaskInput
 $env:UKH_TEST_DB_URL = 'jdbc:postgresql://localhost:5432/ukh_test'
-$env:UKH_TEST_DB_USER = $env:UKH_DB_USER
-$env:UKH_TEST_DB_PASSWORD = $env:UKH_DB_PASSWORD
+$env:UKH_TEST_DB_APPROVED_ENDPOINT = 'localhost:5432'
+$env:UKH_TEST_DB_USER = 'ukh_test_runner'
+$env:UKH_TEST_DB_PASSWORD = Read-Host 'Test role password' -MaskInput
 mvn clean verify
 mvn spring-boot:run "-Dspring-boot.run.profiles=dev"
 ```
@@ -37,7 +41,7 @@ Open [the homepage](http://localhost:8080/). Stop the application with Ctrl+C. T
 
 PostgreSQL 16, Spring Data JPA, Hibernate and Flyway are the Phase 2 choices proposed for team approval. Flyway creates the schema on startup. Hibernate validates mappings. Add a new versioned SQL script in `src/main/resources/db/migration/` for each schema change. Keep applied scripts intact.
 
-The default profile uses schema migrations only. The `dev` and `test` profiles also apply the versioned fixture in `db/demo/` once per schema. Use a dedicated development database for that fixture. It creates synthetic profiles, four clubs and two upcoming groups. Meeting times are local to Asia/Baghdad. The examples retain their dates on restart and eventually become past sessions. The test profile uses separate connection variables and creates isolated schemas in the test database on every Maven run.
+The default profile uses schema migrations only. The `dev` and `test` profiles also apply the versioned fixture in `db/demo/` once per schema. Use a dedicated development database for that fixture. It creates synthetic profiles, four clubs and two upcoming groups. Meeting times are local to Asia/Baghdad. The examples retain their dates on restart and eventually become past sessions. The test profile uses separate connection variables and creates isolated schemas in the test database for each context or restart test. Cleanup removes only the schema created for that lifecycle. Configure the approved host:port independently of the JDBC URL. Remote connections require sslmode=verify-full and a trusted server certificate.
 
 | Tables | Relationship and code owner |
 |---|---|

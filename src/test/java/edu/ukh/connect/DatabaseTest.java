@@ -1,21 +1,31 @@
 package edu.ukh.connect;
 
-import java.util.UUID;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContextInitializer;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.ContextConfiguration;
 
-/** Each Maven run migrates a fresh schema in the dedicated PostgreSQL test database. */
+/** Close each test context before releasing its disposable database schema. */
 @SpringBootTest
 @ActiveProfiles("test")
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+@ContextConfiguration(initializers = DatabaseTest.SchemaInitializer.class)
 public abstract class DatabaseTest {
-    private static final String SCHEMA = "test_" + UUID.randomUUID().toString().replace("-", "");
-
-    @DynamicPropertySource
-    static void testSchema(DynamicPropertyRegistry properties) {
-        properties.add("spring.flyway.schemas", () -> SCHEMA);
-        properties.add("spring.datasource.hikari.connection-init-sql", () -> "set search_path to " + SCHEMA);
-        properties.add("spring.jpa.properties.hibernate.default_schema", () -> SCHEMA);
+    static class SchemaInitializer implements ApplicationContextInitializer<ConfigurableApplicationContext> {
+        @Override
+        public void initialize(ConfigurableApplicationContext context) {
+            var database = new TestDatabase().create();
+            try {
+                var factory = (DefaultListableBeanFactory) context.getBeanFactory();
+                factory.registerDisposableBean("testSchemaLease", database::close);
+                database.configure(context);
+            } catch (RuntimeException failure) {
+                database.close();
+                throw failure;
+            }
+        }
     }
 }
