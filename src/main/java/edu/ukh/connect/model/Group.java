@@ -137,19 +137,6 @@ public class Group {
         return GroupStatus.OPEN;
     }
 
-    
-    // SETTERS
-
-     public void setId(Long id) {
-        if (id == null || id <= 0) {
-            throw new IllegalArgumentException(
-                    "Group ID must be positive");
-        }
-
-        this.id = id;
-    }
-
-
     // BUSINESS LOGIC
 
     // Checks whether the group can accept another participant.
