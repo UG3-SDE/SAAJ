@@ -32,18 +32,9 @@ public class User {
      * @param userId unique user identifier
      * @param displayName user's displayed name
      */
-    public User(Long userId, String displayName) {
+    User(Long userId, String displayName) {
 
         this(displayName);
-        assignUserId(userId);
-    }
-
-    /** Creates an account with a database-generated identity. */
-    public User(String displayName) {
-        setDisplayName(displayName);
-    }
-
-    protected void assignUserId(Long userId) {
         if (userId == null || userId <= 0) {
             throw new IllegalArgumentException(
                 "User ID must be positive."
@@ -51,6 +42,11 @@ public class User {
         }
 
         this.userId = userId;
+    }
+
+    /** Creates an account with a database-generated identity. */
+    public User(String displayName) {
+        setDisplayName(displayName);
     }
 
     /**

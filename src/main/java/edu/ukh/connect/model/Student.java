@@ -47,7 +47,7 @@ public class Student extends User {
      * @param courses student's courses
      * @param interests student's interest tags
      */
-    public Student(
+    Student(
             Long userId,
             String displayName,
             String department,
@@ -55,14 +55,18 @@ public class Student extends User {
             List<String> courses,
             List<String> interests) {
 
-        this(displayName, department, yearOfStudy, courses, interests);
-        assignUserId(userId);
+        super(userId, displayName);
+        initializeProfile(department, yearOfStudy, courses, interests);
     }
 
     /** Creates a student profile with a database-generated identity. */
     public Student(String displayName, String department, Integer yearOfStudy,
             List<String> courses, List<String> interests) {
         super(displayName);
+        initializeProfile(department, yearOfStudy, courses, interests);
+    }
+
+    private void initializeProfile(String department, Integer yearOfStudy, List<String> courses, List<String> interests) {
 
         setDepartment(department);
         setYearOfStudy(yearOfStudy);

@@ -12,7 +12,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 
 import java.util.HashSet;
-import java.util.Objects;
+import org.hibernate.proxy.HibernateProxy;
 import java.util.Set;
 
 /**
@@ -45,14 +45,6 @@ public class Club {
     @CollectionTable(name = "club_memberships", joinColumns = @JoinColumn(name = "club_id"))
     @Column(name = "student_id")
     private Set<Long> memberIds = new HashSet<>();
-
-    public Club(Long clubId, String name, String category, String description) {
-        if (isInvalidId(clubId)) {
-            throw new IllegalArgumentException("Club ID must be a positive number.");
-        }
-        setDetails(name, category, description);
-        this.clubId = clubId;
-    }
 
     /** Creates a club whose ID will be assigned on insert. */
     public Club(String name, String category, String description) {
@@ -203,20 +195,28 @@ public class Club {
     }
 
     @Override
-    public boolean equals(Object obj) {
+    public final boolean equals(Object obj) {
         if (this == obj) {
             return true;
         }
-        if (!(obj instanceof Club)) {
+        if (!(obj instanceof Club other)) {
             return false;
         }
-        Club other = (Club) obj;
-        return Objects.equals(clubId, other.clubId);
+        Long id = identifier(this);
+        return id != null && id.equals(identifier(other));
+    }
+
+    private static Long identifier(Club club) {
+        if (club instanceof HibernateProxy proxy) {
+            return (Long) proxy.getHibernateLazyInitializer().getInternalIdentifier();
+        }
+        return club.clubId;
     }
 
     @Override
-    public int hashCode() {
-        return Objects.hash(clubId);
+    public final int hashCode() {
+        // A club can already belong to a HashSet when PostgreSQL assigns its ID.
+        return Club.class.hashCode();
     }
 
     @Override

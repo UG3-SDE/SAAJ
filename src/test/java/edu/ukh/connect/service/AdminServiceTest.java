@@ -47,7 +47,6 @@ class AdminServiceTest extends DatabaseTest {
         return users.saveAndFlush(new Student("Demo", "Science", 2, List.of(), List.of())).getUserId();
     }
 
-    private static final Long ANNOUNCEMENT_ID = 1L;
     private static final Long SAMPLE_CLUB_ID = 1L;
     private static final Long SAMPLE_GROUP_ID = 1L;
     private static final int GROUP_CAPACITY = 5;
@@ -59,7 +58,7 @@ class AdminServiceTest extends DatabaseTest {
     @Test
     void nonAdminIsRejectedFromGovernanceAndModeration() {
         Announcement announcement = new Announcement(
-                ANNOUNCEMENT_ID, SAMPLE_CLUB_ID, "Notice", "Campus event");
+                SAMPLE_CLUB_ID, "Notice", "Campus event");
 
         assertThrows(SecurityException.class, () ->
                 adminService.createClub(studentId, "Chess", "Sports", "Campus chess"));

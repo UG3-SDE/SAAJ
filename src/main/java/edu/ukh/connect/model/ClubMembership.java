@@ -23,24 +23,6 @@ public class ClubMembership {
     private Long clubId;
     private LocalDateTime joinedAt;
 
-    public ClubMembership(Long membershipId, Long studentId, Long clubId,
-        LocalDateTime joinedAt) {
-        if (membershipId == null || membershipId <= 0 ||
-            studentId == null || studentId <= 0 ||
-            clubId == null || clubId <= 0) {
-            throw new IllegalArgumentException("IDs must be positive.");
-        }
-        
-        if (joinedAt == null) {
-            throw new IllegalArgumentException("Join date is required.");
-        }
-        
-        this.membershipId = membershipId;
-        this.studentId = studentId;
-        this.clubId = clubId;
-        this.joinedAt = joinedAt;
-    }
-
     public Long getMembershipId() {
         return membershipId;
     }

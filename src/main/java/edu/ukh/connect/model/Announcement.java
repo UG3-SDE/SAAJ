@@ -28,21 +28,6 @@ public class Announcement {
     private String body;
     private LocalDateTime createdAt;
 
-    /**
-      * Creates a new club announcement.
-      */
-    public Announcement(Long announcementId, Long clubId,
-            String title, String body) {
-
-        this(clubId, title, body);
-        if (announcementId == null || announcementId <= 0) {
-            throw new IllegalArgumentException(
-                    "IDs must be positive.");
-        }
-
-        this.announcementId = announcementId;
-    }
-
     /** Creates an announcement with a database-generated ID. */
     public Announcement(Long clubId, String title, String body) {
         if (clubId == null || clubId <= 0) {
