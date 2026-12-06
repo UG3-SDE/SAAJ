@@ -27,13 +27,17 @@ public class ClubRepository {
         ADDED,
         ARCHIVED,
         DUPLICATE,
+        STUDENT_NOT_FOUND,
         NOT_FOUND
     }
 
     private final EntityManager database;
+    private final UserRepository users;
 
-    public ClubRepository(EntityManager database) {
+    /** Creates the repository with student validation for new memberships. */
+    public ClubRepository(EntityManager database, UserRepository users) {
         this.database = database;
+        this.users = users;
     }
 
     /** Locks club membership and governance changes within the caller's transaction. */
@@ -44,7 +48,13 @@ public class ClubRepository {
         // Lock the parent first so membership collections are loaded after any prior writer commits.
         var locked = database.createNativeQuery("select club_id from clubs where club_id = :id for update")
                 .setParameter("id", clubId).getResultList();
-        return locked.isEmpty() ? Optional.empty() : findById(clubId);
+        if (locked.isEmpty()) {
+            return Optional.empty();
+        }
+        Club club = database.getReference(Club.class, clubId);
+        // A caller may have read this club before waiting for the previous writer.
+        database.refresh(club);
+        return Optional.of(club);
     }
 
     public Club save(Club club) {
@@ -122,7 +132,7 @@ public class ClubRepository {
                 """, Club.class).setParameter("student", studentId).getResultList();
     }
 
-    // Follows P4 SD-02: checks archived and duplicate state atomically before adding membership.
+    /** Adds one membership, reporting a missing student or club, archived club, or duplicate. */
     public JoinStatus tryAddUniqueMembership(Long studentId, Long clubId) {
         if (isInvalidId(studentId)) {
             throw new IllegalArgumentException("Student ID must be a positive number.");
@@ -139,6 +149,9 @@ public class ClubRepository {
         }
         if (club.isMember(studentId)) {
             return JoinStatus.DUPLICATE;
+        }
+        if (!users.lockStudentForReference(studentId)) {
+            return JoinStatus.STUDENT_NOT_FOUND;
         }
         club.addMember(studentId);
         return JoinStatus.ADDED;

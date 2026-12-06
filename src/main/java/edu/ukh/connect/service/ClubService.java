@@ -177,7 +177,7 @@ public class ClubService {
         return clubRepository.getMemberCount(clubId);
     }
 
-    // Follows P4 SD-02: checks club status, records unique membership, and returns updated count.
+    /** Returns the membership outcome and count, including rejection for a missing student. */
     public JoinClubResult joinClub(Long studentId, Long clubId) {
         if (isInvalidId(studentId)) {
             throw new IllegalArgumentException("Student ID must be a positive number.");
@@ -200,6 +200,9 @@ public class ClubService {
         if (joinStatus == ClubRepository.JoinStatus.ARCHIVED) {
             return JoinClubResult.rejected(joinStatus,
                     "Cannot join an archived club.", memberCount);
+        }
+        if (joinStatus == ClubRepository.JoinStatus.STUDENT_NOT_FOUND) {
+            return JoinClubResult.rejected(joinStatus, "Student not found.", memberCount);
         }
         return JoinClubResult.rejected(ClubRepository.JoinStatus.NOT_FOUND,
                 "Club not found.", 0);

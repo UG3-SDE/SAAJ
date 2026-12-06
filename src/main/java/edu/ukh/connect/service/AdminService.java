@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import edu.ukh.connect.repository.GroupRepository;
 import edu.ukh.connect.repository.ModerationRepository;
+import edu.ukh.connect.repository.UserRepository;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Set;
@@ -90,9 +91,12 @@ public class AdminService {
     private final ClubRepository clubRepository;
     private final GroupRepository groups;
     private final ModerationRepository moderation;
+    private final UserRepository users;
 
     /** Creates the service backed by persistent governance and audit records. */
-    public AdminService(ClubRepository clubRepository, GroupRepository groups, ModerationRepository moderation) {
+    public AdminService(ClubRepository clubRepository, GroupRepository groups, ModerationRepository moderation,
+            UserRepository users) {
+        this.users = users;
         this.clubRepository = clubRepository;
         this.groups = groups;
         this.moderation = moderation;
@@ -159,7 +163,7 @@ public class AdminService {
     }
 
     /**
-     * Assigns a student as a club leader; rejects non-admins, invalid IDs, or archived/missing clubs.
+     * Assigns an existing student as a club leader; rejects non-admins, invalid IDs or archived/missing clubs.
      */
     public boolean assignClubLeader(Long adminId, Long clubId, Long studentId) {
         requireAdmin(adminId);
@@ -167,6 +171,9 @@ public class AdminService {
         requireValidId(studentId, "Student ID");
 
         Club club = findClubOrThrow(clubId);
+        if (!users.lockStudentForReference(studentId)) {
+            throw new NoSuchElementException("Student not found.");
+        }
         boolean assigned = club.assignLeader(studentId);
         if (assigned) {
             clubRepository.save(club);

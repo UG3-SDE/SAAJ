@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import edu.ukh.connect.repository.GroupRepository;
 import edu.ukh.connect.repository.ParticipantRepository;
+import edu.ukh.connect.repository.UserRepository;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -22,13 +23,18 @@ public class GroupService {
     private final ClubRepository clubs;
     private final GroupRepository groups;
     private final ParticipantRepository participants;
+    private final UserRepository users;
 
-    public GroupService(ClubRepository clubs, GroupRepository groups, ParticipantRepository participants) {
+    /** Creates the service with its transactional group, membership and identity stores. */
+    public GroupService(ClubRepository clubs, GroupRepository groups, ParticipantRepository participants,
+            UserRepository users) {
+        this.users = users;
         this.groups = groups;
         this.participants = participants;
         this.clubs = Objects.requireNonNull(clubs);
     }
 
+    /** Saves a group and organizer seat together; rejects invalid details or an ineligible organizer. */
     public Group createGroup(String courseTopic, LocalDateTime meetingDateTime,
             String venue, int maxCapacity, Long organizerId, Long clubId) {
         if (organizerId == null || organizerId <= 0 || !eligible(organizerId, clubId)) {
@@ -67,6 +73,7 @@ public class GroupService {
                 .toList();
     }
 
+    /** Returns false if the student is ineligible, already present, or cannot claim a seat. */
     public boolean joinGroup(Long groupId, Long studentId) {
         Group group = groupId == null ? null : groups.lockById(groupId).orElse(null);
         if (group == null || studentId == null || studentId <= 0
@@ -122,9 +129,10 @@ public class GroupService {
     }
 
     private boolean eligible(Long studentId, Long clubId) {
-        return clubId == null || clubs.lockById(clubId)
+        boolean clubAllowsParticipation = clubId == null || clubs.lockById(clubId)
                 .map(club -> !club.isArchived() && club.isMember(studentId))
                 .orElse(false);
+        return clubAllowsParticipation && users.lockStudentForReference(studentId);
     }
 
     private boolean canManage(Group group, Long requesterId) {
