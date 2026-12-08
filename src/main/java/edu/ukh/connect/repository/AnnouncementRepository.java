@@ -8,11 +8,12 @@ import org.springframework.data.repository.query.Param;
 
 /** Stores and retrieves Announcement records in PostgreSQL. */
 public interface AnnouncementRepository extends JpaRepository<Announcement, Long> {
-    /** Lists visible announcements for a club joined by the requesting student. */
+    /** Lists visible announcements for an active club joined by the requesting student. */
     @Query(value = """
             select a.* from announcements a
+            join clubs c on c.club_id = a.club_id
             join club_memberships m on m.club_id = a.club_id
-            where a.club_id = :clubId and m.student_id = :studentId and not exists
+            where a.club_id = :clubId and not c.archived and m.student_id = :studentId and not exists
                 (select 1 from moderation_records r where r.announcement_id = a.announcement_id)
             order by a.created_at desc, a.announcement_id desc
             """, nativeQuery = true)

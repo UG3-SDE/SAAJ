@@ -15,17 +15,21 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Verifies publication and rejection against the isolated PostgreSQL database. */
+/** Verifies publication and member visibility against the isolated PostgreSQL database. */
 class AnnouncementServiceTest extends DatabaseTest {
     @Autowired private AnnouncementService service;
     @Autowired private AnnouncementRepository announcements;
     @Autowired private ClubRepository clubs;
     @Autowired private UserRepository users;
+    @Autowired private AdminService admins;
+    @Autowired private JdbcTemplate sql;
 
     private Long clubId;
     private Long leaderId;
@@ -95,5 +99,40 @@ class AnnouncementServiceTest extends DatabaseTest {
         assertThrows(IllegalArgumentException.class, () -> service.publish(clubId, leaderId, invalid, "Body"));
         assertThrows(IllegalArgumentException.class, () -> service.publish(clubId, leaderId, "Title", invalid));
         assertEquals(initialCount, announcements.count());
+    }
+
+    @Test
+    void memberSeesOnlyVisibleAnnouncementsForTheRequestedClubNewestFirst() {
+        Announcement first = service.publish(clubId, leaderId, "First", "An earlier update");
+        Announcement hidden = service.publish(clubId, leaderId, "Hidden", "A moderated update");
+        Announcement latest = service.publish(clubId, leaderId, "Latest", "A newer update");
+        Club other = new Club("Music", "Arts", "Rehearsals");
+        other.assignLeader(leaderId);
+        other.addMember(memberId);
+        service.publish(clubs.save(other).getClubId(), leaderId, "Other club", "A rehearsal update");
+        Long adminId = student("Test admin");
+        sql.update("insert into administrators(user_id) values (?)", adminId);
+        assertTrue(admins.hideAnnouncement(adminId, hidden.getAnnouncementId(), "Test moderation"));
+
+        assertEquals(List.of(latest.getAnnouncementId(), first.getAnnouncementId()),
+                service.listVisibleForMember(clubId, memberId).stream()
+                        .map(Announcement::getAnnouncementId).toList());
+    }
+
+    @Test
+    void leavingTheClubRemovesFeedAccess() {
+        service.publish(clubId, leaderId, "Practice", "Meet on Friday.");
+        assertTrue(clubs.removeMembership(memberId, clubId));
+
+        assertTrue(service.listVisibleForMember(clubId, memberId).isEmpty());
+        assertTrue(service.listVisibleForMember(clubId, null).isEmpty());
+    }
+
+    @Test
+    void archivedClubIsExcludedEvenForMembers() {
+        service.publish(clubId, leaderId, "Practice", "Meet on Friday.");
+        assertTrue(clubs.archiveById(clubId));
+
+        assertTrue(service.listVisibleForMember(clubId, memberId).isEmpty());
     }
 }
