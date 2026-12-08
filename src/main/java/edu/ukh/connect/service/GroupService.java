@@ -3,10 +3,12 @@ package edu.ukh.connect.service;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import edu.ukh.connect.model.Group;
+import edu.ukh.connect.model.GroupSummary;
 import edu.ukh.connect.repository.ClubRepository;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import edu.ukh.connect.repository.GroupRepository;
+import edu.ukh.connect.repository.GroupSummaryRepository;
 import edu.ukh.connect.repository.ParticipantRepository;
 import edu.ukh.connect.repository.UserRepository;
 import java.util.List;
@@ -22,12 +24,14 @@ public class GroupService {
     private static final int MIN_CAPACITY = 2;
     private final ClubRepository clubs;
     private final GroupRepository groups;
+    private final GroupSummaryRepository summaries;
     private final ParticipantRepository participants;
     private final UserRepository users;
 
     /** Creates the service with its transactional group, membership and identity stores. */
     public GroupService(ClubRepository clubs, GroupRepository groups, ParticipantRepository participants,
-            UserRepository users) {
+            UserRepository users, GroupSummaryRepository summaries) {
+        this.summaries = summaries;
         this.users = users;
         this.groups = groups;
         this.participants = participants;
@@ -51,6 +55,15 @@ public class GroupService {
 
     public List<Group> getAllGroups() {
         return groups.findAll(org.springframework.data.domain.Sort.by("id"));
+    }
+
+    /** Returns upcoming summaries for one club in meeting order, or an empty list for an invalid ID. */
+    @Transactional(readOnly = true)
+    public List<GroupSummary> getUpcomingClubGroups(Long clubId) {
+        if (clubId == null || clubId <= 0) {
+            return List.of();
+        }
+        return summaries.findUpcomingClubGroups(clubId, LocalDateTime.now(BAGHDAD));
     }
 
     public Optional<Group> getGroupById(Long id) {

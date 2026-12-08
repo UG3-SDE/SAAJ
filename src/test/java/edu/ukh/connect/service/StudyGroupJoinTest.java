@@ -3,6 +3,7 @@ package edu.ukh.connect.service;
 import edu.ukh.connect.DatabaseTest;
 import edu.ukh.connect.model.Club;
 import edu.ukh.connect.model.Group;
+import edu.ukh.connect.model.GroupSummary;
 import edu.ukh.connect.model.Student;
 import edu.ukh.connect.repository.ClubRepository;
 import edu.ukh.connect.repository.ClubRepository.JoinStatus;
@@ -248,6 +249,39 @@ class StudyGroupJoinTest extends DatabaseTest {
                 LocalDateTime.now(BAGHDAD).minusDays(1), group.getId());
         assertEquals(JoinResult.PAST, service.joinGroupWithResult(group.getId(), studentId));
         assertEquals(1, participants.count(group.getId()));
+    }
+
+    @Test
+    void upcomingClubSummariesReportOccupancyInMeetingOrder() {
+        Club club = createClub();
+        Long clubId = club.getClubId();
+        LocalDateTime firstMeeting = meetingTime.withNano(0);
+        Group later = service.createGroup("Math", firstMeeting.plusDays(1), "Library", 3, organizerId, clubId);
+        Group first = service.createGroup("Physics", firstMeeting, "Lab", 2, organizerId, clubId);
+        assertEquals(JoinStatus.ADDED, clubRepository.tryAddUniqueMembership(studentId, clubId));
+        assertTrue(service.joinGroup(first.getId(), studentId));
+        createLinkedGroup(createClub());
+
+        assertEquals(List.of(
+                new GroupSummary(first.getId(), "Physics", firstMeeting, "Lab", "Test Student", 2, 2),
+                new GroupSummary(later.getId(), "Math", firstMeeting.plusDays(1), "Library", "Test Student", 1, 3)),
+                service.getUpcomingClubGroups(clubId));
+    }
+
+    @Test
+    void upcomingClubSummariesExcludeInactiveMeetings() {
+        Club club = createClub();
+        Group cancelled = createLinkedGroup(club);
+        assertTrue(service.cancelGroup(cancelled.getId(), organizerId));
+        Group archived = createLinkedGroup(club);
+        archived.archive();
+        groups.saveAndFlush(archived);
+        Group past = createLinkedGroup(club);
+        sql.update("update study_groups set meeting_date_time = ? where id = ?",
+                LocalDateTime.now(BAGHDAD).minusDays(1), past.getId());
+
+        assertTrue(service.getUpcomingClubGroups(club.getClubId()).isEmpty());
+        assertTrue(service.getUpcomingClubGroups(null).isEmpty());
     }
 
     /** Creates a synthetic student with a database-generated ID. */
