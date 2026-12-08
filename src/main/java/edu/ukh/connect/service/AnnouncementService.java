@@ -9,7 +9,7 @@ import java.util.NoSuchElementException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Handles club announcement publishing and member visibility for US-06. */
+/** Handles club announcement publishing, editing and member visibility for US-06. */
 @Service
 public class AnnouncementService {
     private final ClubRepository clubs;
@@ -27,15 +27,22 @@ public class AnnouncementService {
      */
     @Transactional
     public Announcement publish(Long clubId, Long requesterId, String title, String body) {
-        Club club = clubs.lockById(clubId)
-                .orElseThrow(() -> new NoSuchElementException("Club not found."));
-        if (club.isArchived()) {
-            throw new IllegalStateException("Cannot publish to an archived club.");
-        }
-        if (!club.isLeader(requesterId)) {
-            throw new SecurityException("Only an assigned leader can publish to this club.");
-        }
+        requireActiveClubLeader(clubId, requesterId);
         return announcements.save(new Announcement(clubId, title, body));
+    }
+
+    /**
+     * Updates an announcement's title and body for an assigned leader of its active club.
+     * Rejects an inaccessible club, an announcement outside the club, a missing target,
+     * or a missing or blank title or body.
+     */
+    @Transactional
+    public Announcement edit(Long clubId, Long announcementId, Long requesterId, String title, String body) {
+        requireActiveClubLeader(clubId, requesterId);
+        Announcement announcement = announcements.findByAnnouncementIdAndClubId(announcementId, clubId)
+                .orElseThrow(() -> new NoSuchElementException("Announcement not found in this club."));
+        announcement.updateContent(title, body);
+        return announcement;
     }
 
     /**
@@ -46,5 +53,16 @@ public class AnnouncementService {
     @Transactional(readOnly = true)
     public List<Announcement> listVisibleForMember(Long clubId, Long requesterId) {
         return announcements.findVisibleForMember(clubId, requesterId);
+    }
+
+    private void requireActiveClubLeader(Long clubId, Long requesterId) {
+        Club club = clubs.lockById(clubId)
+                .orElseThrow(() -> new NoSuchElementException("Club not found."));
+        if (club.isArchived()) {
+            throw new IllegalStateException("Cannot change announcements for an archived club.");
+        }
+        if (!club.isLeader(requesterId)) {
+            throw new SecurityException("Only an assigned leader can change this club's announcements.");
+        }
     }
 }

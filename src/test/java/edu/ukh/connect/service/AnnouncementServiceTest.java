@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Verifies publication and member visibility against the isolated PostgreSQL database. */
+/** Verifies announcement writes and member visibility against the isolated PostgreSQL database. */
 class AnnouncementServiceTest extends DatabaseTest {
     @Autowired private AnnouncementService service;
     @Autowired private AnnouncementRepository announcements;
@@ -134,5 +134,82 @@ class AnnouncementServiceTest extends DatabaseTest {
         assertTrue(clubs.archiveById(clubId));
 
         assertTrue(service.listVisibleForMember(clubId, memberId).isEmpty());
+    }
+
+    @Test
+    void assignedLeaderEditsOnlyTheContentOfAnExistingAnnouncement() {
+        Announcement original = announcements.findById(publishPractice()).orElseThrow();
+
+        service.edit(clubId, original.getAnnouncementId(), leaderId, "New time", "Meet on Saturday.");
+
+        Announcement visible = service.listVisibleForMember(clubId, memberId).getFirst();
+        assertEquals(original.getAnnouncementId(), visible.getAnnouncementId());
+        assertEquals(original.getClubId(), visible.getClubId());
+        assertEquals(original.getCreatedAt(), visible.getCreatedAt());
+        assertEquals("New time", visible.getTitle());
+        assertEquals("Meet on Saturday.", visible.getBody());
+        assertEquals(initialCount + 1, announcements.count());
+    }
+
+    @Test
+    void memberCannotEditAnAnnouncement() {
+        Long announcementId = publishPractice();
+
+        assertThrows(SecurityException.class,
+                () -> service.edit(clubId, announcementId, memberId, "New title", "New body"));
+        assertOriginalPracticeContent(announcementId);
+    }
+
+    @Test
+    void clubLeaderCannotEditAnotherClubsAnnouncement() {
+        Long announcementId = publishPractice();
+        Club other = new Club("Music", "Arts", "Rehearsals");
+        other.assignLeader(memberId);
+        Long otherClubId = clubs.save(other).getClubId();
+
+        assertThrows(NoSuchElementException.class,
+                () -> service.edit(otherClubId, announcementId, memberId, "New title", "New body"));
+        assertOriginalPracticeContent(announcementId);
+    }
+
+    @Test
+    void leaderCannotEditAnAnnouncementAfterArchive() {
+        Long announcementId = publishPractice();
+        assertTrue(clubs.archiveById(clubId));
+
+        assertThrows(IllegalStateException.class,
+                () -> service.edit(clubId, announcementId, leaderId, "New title", "New body"));
+        assertOriginalPracticeContent(announcementId);
+    }
+
+    @Test
+    void missingAnnouncementRejectsEdit() {
+        assertThrows(NoSuchElementException.class,
+                () -> service.edit(clubId, Long.MAX_VALUE, leaderId, "New title", "New body"));
+        assertEquals(initialCount, announcements.count());
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" \t"})
+    void invalidEditPreservesBothOriginalFields(String invalid) {
+        Long announcementId = publishPractice();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.edit(clubId, announcementId, leaderId, invalid, "New body"));
+        assertOriginalPracticeContent(announcementId);
+        assertThrows(IllegalArgumentException.class,
+                () -> service.edit(clubId, announcementId, leaderId, "New title", invalid));
+        assertOriginalPracticeContent(announcementId);
+    }
+
+    private Long publishPractice() {
+        return service.publish(clubId, leaderId, "Practice", "Meet on Friday.").getAnnouncementId();
+    }
+
+    private void assertOriginalPracticeContent(Long announcementId) {
+        Announcement stored = announcements.findById(announcementId).orElseThrow();
+        assertEquals("Practice", stored.getTitle());
+        assertEquals("Meet on Friday.", stored.getBody());
     }
 }
