@@ -9,6 +9,7 @@ import edu.ukh.connect.repository.ClubRepository.JoinStatus;
 import edu.ukh.connect.repository.GroupRepository;
 import edu.ukh.connect.repository.ParticipantRepository;
 import edu.ukh.connect.repository.UserRepository;
+import edu.ukh.connect.service.GroupService.JoinResult;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -18,6 +19,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -35,6 +37,7 @@ class StudyGroupJoinTest extends DatabaseTest {
     @Autowired private ParticipantRepository participants;
     @Autowired private UserRepository users;
     @Autowired private GroupService service;
+    @Autowired private JdbcTemplate sql;
 
     private Long organizerId;
     private Long studentId;
@@ -91,6 +94,7 @@ class StudyGroupJoinTest extends DatabaseTest {
     @Test
     void rejectJoinCancelledGroup() {
         assertTrue(service.cancelGroup(group.getId(), organizerId));
+        assertEquals(JoinResult.CANCELLED, service.joinGroupWithResult(group.getId(), studentId));
         assertFalse(service.joinGroup(group.getId(), studentId));
         assertEquals(1, participants.count(group.getId()));
     }
@@ -100,6 +104,7 @@ class StudyGroupJoinTest extends DatabaseTest {
     void rejectJoinArchivedGroup() {
         group.archive();
         groups.saveAndFlush(group);
+        assertEquals(JoinResult.ARCHIVED, service.joinGroupWithResult(group.getId(), studentId));
         assertFalse(service.joinGroup(group.getId(), studentId));
         assertEquals(1, participants.count(group.getId()));
     }
@@ -107,6 +112,7 @@ class StudyGroupJoinTest extends DatabaseTest {
     // TC-08-07: Nonexistent group
     @Test
     void rejectNonexistentGroup() {
+        assertEquals(JoinResult.GROUP_NOT_FOUND, service.joinGroupWithResult(MISSING_ID, studentId));
         assertFalse(service.joinGroup(MISSING_ID, studentId));
     }
 
@@ -115,6 +121,7 @@ class StudyGroupJoinTest extends DatabaseTest {
     @NullSource
     @ValueSource(longs = {0L, -1L})
     void rejectInvalidStudentId(Long invalidId) {
+        assertEquals(JoinResult.INVALID_STUDENT, service.joinGroupWithResult(group.getId(), invalidId));
         assertFalse(service.joinGroup(group.getId(), invalidId));
         assertEquals(1, participants.count(group.getId()));
     }
@@ -167,6 +174,8 @@ class StudyGroupJoinTest extends DatabaseTest {
     void rejectNonClubMember() {
         Club club = createClub();
         Group linkedGroup = createLinkedGroup(club);
+        assertEquals(JoinResult.ACTIVE_CLUB_MEMBERSHIP_REQUIRED,
+                service.joinGroupWithResult(linkedGroup.getId(), studentId));
         assertFalse(service.joinGroup(linkedGroup.getId(), studentId));
         assertEquals(1, participants.count(linkedGroup.getId()));
     }
@@ -185,7 +194,28 @@ class StudyGroupJoinTest extends DatabaseTest {
     // TC-08-18: Positive ID that does not belong to a registered student
     @Test
     void rejectUnregisteredStudent() {
+        assertEquals(JoinResult.INVALID_STUDENT, service.joinGroupWithResult(group.getId(), MISSING_ID));
         assertFalse(service.joinGroup(group.getId(), MISSING_ID));
+        assertEquals(1, participants.count(group.getId()));
+    }
+
+    @Test
+    void joinResultDistinguishesDuplicateAndFullWithoutTakingAnotherSeat() {
+        Long id = group.getId();
+        assertEquals(JoinResult.JOINED, service.joinGroupWithResult(id, studentId));
+        assertEquals(JoinResult.ALREADY_JOINED, service.joinGroupWithResult(id, studentId));
+        assertEquals(2, participants.count(id));
+        assertTrue(service.joinGroup(id, otherStudentId));
+        assertEquals(JoinResult.FULL, service.joinGroupWithResult(id, extraStudentId));
+        assertEquals(JoinResult.FULL, service.joinGroupWithResult(id, studentId));
+        assertEquals(CAPACITY, participants.count(id));
+    }
+
+    @Test
+    void joinResultReportsPastMeetingWithoutTakingASeat() {
+        sql.update("update study_groups set meeting_date_time = ? where id = ?",
+                LocalDateTime.now(BAGHDAD).minusDays(1), group.getId());
+        assertEquals(JoinResult.PAST, service.joinGroupWithResult(group.getId(), studentId));
         assertEquals(1, participants.count(group.getId()));
     }
 

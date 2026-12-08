@@ -37,7 +37,8 @@ public class GroupService {
     /** Saves a group and organizer seat together; rejects invalid details or an ineligible organizer. */
     public Group createGroup(String courseTopic, LocalDateTime meetingDateTime,
             String venue, int maxCapacity, Long organizerId, Long clubId) {
-        if (organizerId == null || organizerId <= 0 || !eligible(organizerId, clubId)) {
+        if (organizerId == null || organizerId <= 0 || !clubAllowsParticipation(organizerId, clubId)
+                || !users.lockStudentForReference(organizerId)) {
             throw new IllegalArgumentException("Invalid organizer or club membership.");
         }
         validateDetails(courseTopic, meetingDateTime, venue, maxCapacity);
@@ -73,15 +74,42 @@ public class GroupService {
                 .toList();
     }
 
-    /** Returns false if the student is ineligible, already present, or cannot claim a seat. */
+    /** Outcome of a single attempt to reserve a study group seat. */
+    public enum JoinResult {
+        JOINED, GROUP_NOT_FOUND, INVALID_STUDENT, ACTIVE_CLUB_MEMBERSHIP_REQUIRED,
+        FULL, CANCELLED, PAST, ARCHIVED, ALREADY_JOINED
+    }
+
+    /** Returns false if the group is missing, the student is ineligible, or no new seat is claimed. */
     public boolean joinGroup(Long groupId, Long studentId) {
+        return joinGroupWithResult(groupId, studentId) == JoinResult.JOINED;
+    }
+
+    /**
+     * Claims a seat under the group row lock. Checks eligibility before group status,
+     * and reports duplicate participation only when the group is open for joins.
+     */
+    public JoinResult joinGroupWithResult(Long groupId, Long studentId) {
         Group group = groupId == null ? null : groups.lockById(groupId).orElse(null);
-        if (group == null || studentId == null || studentId <= 0
-                || !eligible(studentId, group.getClubId())) {
-            return false;
+        if (group == null) {
+            return JoinResult.GROUP_NOT_FOUND;
         }
-        return group.isJoinable(participants.count(groupId), LocalDateTime.now(BAGHDAD))
-                && participants.add(groupId, studentId);
+        if (studentId == null || studentId <= 0) {
+            return JoinResult.INVALID_STUDENT;
+        }
+        if (!clubAllowsParticipation(studentId, group.getClubId())) {
+            return JoinResult.ACTIVE_CLUB_MEMBERSHIP_REQUIRED;
+        }
+        if (!users.lockStudentForReference(studentId)) {
+            return JoinResult.INVALID_STUDENT;
+        }
+        return switch (group.getStatus(participants.count(groupId), LocalDateTime.now(BAGHDAD))) {
+            case FULL -> JoinResult.FULL;
+            case CANCELLED -> JoinResult.CANCELLED;
+            case PAST -> JoinResult.PAST;
+            case ARCHIVED -> JoinResult.ARCHIVED;
+            case OPEN -> participants.add(groupId, studentId) ? JoinResult.JOINED : JoinResult.ALREADY_JOINED;
+        };
     }
 
     /** Returns true only when a participant other than the organizer releases a seat in an active group. */
@@ -135,11 +163,10 @@ public class GroupService {
         return true;
     }
 
-    private boolean eligible(Long studentId, Long clubId) {
-        boolean clubAllowsParticipation = clubId == null || clubs.lockById(clubId)
+    private boolean clubAllowsParticipation(Long studentId, Long clubId) {
+        return clubId == null || clubs.lockById(clubId)
                 .map(club -> !club.isArchived() && club.isMember(studentId))
                 .orElse(false);
-        return clubAllowsParticipation && users.lockStudentForReference(studentId);
     }
 
     private boolean canManage(Group group, Long requesterId) {
