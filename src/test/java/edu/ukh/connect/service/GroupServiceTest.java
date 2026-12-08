@@ -18,9 +18,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Protects the transactional PostgreSQL study-group capacity rule. */
@@ -30,6 +32,31 @@ class GroupServiceTest extends DatabaseTest {
     @Autowired private UserRepository users;
 
     @Autowired private PlatformTransactionManager transactions;
+
+    @Test
+    void minimumCapacityGroupReservesFirstSeatForOrganizer() {
+        Long organizer = createStudent();
+        LocalDateTime meeting = LocalDateTime.now(AdminService.BAGHDAD_ZONE).plusDays(1);
+        Long id = service.createGroup("CSE301", meeting, "Library", 2, organizer, null).getId();
+
+        Group saved = service.getGroupById(id).orElseThrow();
+        assertEquals(2, saved.getMaxCapacity());
+        assertEquals(organizer, saved.getOrganizerId());
+        assertEquals(GroupService.JoinResult.ALREADY_JOINED, service.joinGroupWithResult(id, organizer));
+        assertEquals(1, participants.count(id));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"-1, 2", "1, 1"})
+    void rejectsInvalidMeetingTimeOrCapacityWithoutSavingGroup(int daysFromNow, int capacity) {
+        Long organizer = createStudent();
+        LocalDateTime meeting = LocalDateTime.now(AdminService.BAGHDAD_ZONE).plusDays(daysFromNow);
+        int groupCount = service.getAllGroups().size();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.createGroup("CSE301", meeting, "Library", capacity, organizer, null));
+        assertEquals(groupCount, service.getAllGroups().size());
+    }
 
     @Test
     void rolledBackJoinReleasesTheSeatAndOrganizerEditsPersist() {
