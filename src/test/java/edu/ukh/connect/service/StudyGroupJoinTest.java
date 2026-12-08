@@ -300,6 +300,35 @@ class StudyGroupJoinTest extends DatabaseTest {
         assertTrue(service.getUpcomingStudentGroups(studentId).isEmpty());
     }
 
+    @Test
+    void rosterVisibilityFollowsParticipationInTheRequestedGroup() {
+        Long id = group.getId();
+        Long member = users.saveAndFlush(new Student("Group Member", "Science", 2,
+                List.of(), List.of())).getUserId();
+        assertTrue(service.joinGroup(id, member));
+        Group unrelated = service.createGroup("Math", meetingTime, "Library", CAPACITY, otherStudentId, null);
+        assertTrue(service.getVisibleRoster(id, unrelated.getOrganizerId()).isEmpty());
+        assertTrue(service.getVisibleRoster(id, null).isEmpty());
+
+        List<String> names = List.of("Group Member", "Test Student");
+        assertEquals(names, service.getVisibleRoster(id, organizerId));
+        assertEquals(names, service.getVisibleRoster(id, member));
+        assertTrue(service.leaveGroup(id, member));
+        assertTrue(service.getVisibleRoster(id, member).isEmpty());
+        assertEquals(List.of("Test Student"), service.getVisibleRoster(id, organizerId));
+    }
+
+    @Test
+    void rosterVisibilityFollowsStoredAdministratorAssignment() {
+        Long id = group.getId();
+        assertTrue(service.getVisibleRoster(id, extraStudentId).isEmpty());
+        sql.update("insert into administrators (user_id) values (?)", extraStudentId);
+        assertEquals(List.of("Test Student"), service.getVisibleRoster(id, extraStudentId));
+        assertTrue(service.getVisibleRoster(MISSING_ID, extraStudentId).isEmpty());
+        sql.update("delete from administrators where user_id = ?", extraStudentId);
+        assertTrue(service.getVisibleRoster(id, extraStudentId).isEmpty());
+    }
+
     /** Creates a synthetic student with a database-generated ID. */
     private Long createStudent() {
         return users.saveAndFlush(new Student("Test Student", "Science", 2,

@@ -75,6 +75,15 @@ public class GroupService {
         return summaries.findUpcomingStudentGroups(requestingStudentId, LocalDateTime.now(BAGHDAD));
     }
 
+    /** Returns participant display names, or an empty list for a missing group or unauthorized requester. */
+    @Transactional(readOnly = true)
+    public List<String> getVisibleRoster(Long groupId, Long requesterId) {
+        if (groupId == null || groupId <= 0 || requesterId == null || requesterId <= 0) {
+            return List.of();
+        }
+        return participants.findVisibleRoster(groupId, requesterId);
+    }
+
     public Optional<Group> getGroupById(Long id) {
         return id == null ? Optional.empty() : groups.findById(id);
     }
