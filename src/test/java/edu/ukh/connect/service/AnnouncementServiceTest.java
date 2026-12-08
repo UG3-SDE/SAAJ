@@ -203,6 +203,61 @@ class AnnouncementServiceTest extends DatabaseTest {
         assertOriginalPracticeContent(announcementId);
     }
 
+    @Test
+    void assignedLeaderPermanentlyDeletesAnOrdinaryAnnouncement() {
+        Long announcementId = publishPractice();
+        Long remainingId = service.publish(clubId, leaderId, "Other post", "Keep this update.")
+                .getAnnouncementId();
+
+        service.delete(clubId, announcementId, leaderId);
+
+        assertTrue(announcements.findById(announcementId).isEmpty());
+        assertEquals(List.of(remainingId), service.listVisibleForMember(clubId, memberId).stream()
+                .map(Announcement::getAnnouncementId).toList());
+        assertThrows(NoSuchElementException.class, () -> service.delete(clubId, announcementId, leaderId));
+    }
+
+    @Test
+    void ordinaryMemberCannotDeleteAnAnnouncement() {
+        Long announcementId = publishPractice();
+
+        assertThrows(SecurityException.class, () -> service.delete(clubId, announcementId, memberId));
+        assertOriginalPracticeContent(announcementId);
+    }
+
+    @Test
+    void clubLeaderCannotDeleteAnotherClubsAnnouncement() {
+        Long announcementId = publishPractice();
+        Club other = new Club("Music", "Arts", "Rehearsals");
+        other.assignLeader(memberId);
+        Long otherClubId = clubs.save(other).getClubId();
+
+        assertThrows(NoSuchElementException.class, () -> service.delete(otherClubId, announcementId, memberId));
+        assertOriginalPracticeContent(announcementId);
+    }
+
+    @Test
+    void leaderCannotDeleteAnAnnouncementAfterArchive() {
+        Long announcementId = publishPractice();
+        assertTrue(clubs.archiveById(clubId));
+
+        assertThrows(IllegalStateException.class, () -> service.delete(clubId, announcementId, leaderId));
+        assertOriginalPracticeContent(announcementId);
+    }
+
+    @Test
+    void deletionPreservesTheModeratedAnnouncementAndAuditRecord() {
+        Long announcementId = publishPractice();
+        Long adminId = student("Test admin");
+        sql.update("insert into administrators(user_id) values (?)", adminId);
+        assertTrue(admins.hideAnnouncement(adminId, announcementId, "Test moderation"));
+
+        assertThrows(IllegalStateException.class, () -> service.delete(clubId, announcementId, leaderId));
+        assertOriginalPracticeContent(announcementId);
+        assertTrue(admins.isAnnouncementHidden(announcementId));
+        assertTrue(service.listVisibleForMember(clubId, memberId).isEmpty());
+    }
+
     private Long publishPractice() {
         return service.publish(clubId, leaderId, "Practice", "Meet on Friday.").getAnnouncementId();
     }
