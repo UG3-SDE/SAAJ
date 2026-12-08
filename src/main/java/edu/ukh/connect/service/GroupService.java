@@ -1,32 +1,41 @@
 package edu.ukh.connect.service;
 
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import edu.ukh.connect.model.Group;
 import edu.ukh.connect.repository.ClubRepository;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
+import edu.ukh.connect.repository.GroupRepository;
+import edu.ukh.connect.repository.ParticipantRepository;
+import edu.ukh.connect.repository.UserRepository;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 
+/** Persists study groups and serializes seat and lifecycle changes on the group row. */
+@Service
+@Transactional
 public class GroupService {
     private static final ZoneId BAGHDAD = ZoneId.of("Asia/Baghdad");
     private static final int MIN_CAPACITY = 2;
     private final ClubRepository clubs;
-    private final Map<Long, Group> groups = new LinkedHashMap<>();
-    private final Map<Long, Set<Long>> participants = new LinkedHashMap<>();
-    private long nextId = 1;
+    private final GroupRepository groups;
+    private final ParticipantRepository participants;
+    private final UserRepository users;
 
-    public GroupService(ClubRepository clubs) {
+    /** Creates the service with its transactional group, membership and identity stores. */
+    public GroupService(ClubRepository clubs, GroupRepository groups, ParticipantRepository participants,
+            UserRepository users) {
+        this.users = users;
+        this.groups = groups;
+        this.participants = participants;
         this.clubs = Objects.requireNonNull(clubs);
     }
 
-    public synchronized Group createGroup(String courseTopic, LocalDateTime meetingDateTime,
+    /** Saves a group and organizer seat together; rejects invalid details or an ineligible organizer. */
+    public Group createGroup(String courseTopic, LocalDateTime meetingDateTime,
             String venue, int maxCapacity, Long organizerId, Long clubId) {
         if (organizerId == null || organizerId <= 0 || !eligible(organizerId, clubId)) {
             throw new IllegalArgumentException("Invalid organizer or club membership.");
@@ -34,52 +43,51 @@ public class GroupService {
         validateDetails(courseTopic, meetingDateTime, venue, maxCapacity);
         Group group = new Group(courseTopic, meetingDateTime, venue, maxCapacity,
             organizerId, clubId);
-        long id = nextId++;
-        group.setId(id);
-        groups.put(id, group);
-        participants.put(id, new HashSet<>(Set.of(organizerId)));
+        groups.saveAndFlush(group);
+        participants.add(group.getId(), organizerId);
         return group;
     }
 
-    public synchronized List<Group> getAllGroups() {
-        return new ArrayList<>(groups.values());
+    public List<Group> getAllGroups() {
+        return groups.findAll(org.springframework.data.domain.Sort.by("id"));
     }
 
-    public synchronized Optional<Group> getGroupById(Long id) {
-        return Optional.ofNullable(groups.get(id));
+    public Optional<Group> getGroupById(Long id) {
+        return id == null ? Optional.empty() : groups.findById(id);
     }
 
     public List<Group> searchGroups(String keyword) {
         return searchGroups(keyword, null, false);
     }
 
-    public synchronized List<Group> searchGroups(String keyword, Long clubId,
+    public List<Group> searchGroups(String keyword, Long clubId,
             boolean availableOnly) {
         String term = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
         LocalDateTime now = LocalDateTime.now(BAGHDAD);
-        return groups.values().stream()
+        return getAllGroups().stream()
                 .filter(g -> g.isActive(now))
                 .filter(g -> clubId == null || clubId.equals(g.getClubId()))
-                .filter(g -> !availableOnly || g.hasAvailableSeat(participants.get(g.getId()).size()))
+                .filter(g -> !availableOnly || g.hasAvailableSeat(participants.count(g.getId())))
                 .filter(g -> g.getCourseTopic().toLowerCase(Locale.ROOT).contains(term)
                         || g.getVenue().toLowerCase(Locale.ROOT).contains(term))
                 .toList();
     }
 
-    public synchronized boolean joinGroup(Long groupId, Long studentId) {
-        Group group = groups.get(groupId);
+    /** Returns false if the student is ineligible, already present, or cannot claim a seat. */
+    public boolean joinGroup(Long groupId, Long studentId) {
+        Group group = groupId == null ? null : groups.lockById(groupId).orElse(null);
         if (group == null || studentId == null || studentId <= 0
                 || !eligible(studentId, group.getClubId())) {
             return false;
         }
-        Set<Long> members = participants.get(groupId);
-        return group.isJoinable(members.size(), LocalDateTime.now(BAGHDAD))
-                && members.add(studentId);
+        return group.isJoinable(participants.count(groupId), LocalDateTime.now(BAGHDAD))
+                && participants.add(groupId, studentId);
     }
 
-    public synchronized boolean leaveGroup(Long groupId, Long studentId) {
+    /** Returns true only when a participant other than the organizer releases a seat in an active group. */
+    public boolean leaveGroup(Long groupId, Long studentId) {
 
-        Group group = groups.get(groupId);
+        Group group = groupId == null ? null : groups.lockById(groupId).orElse(null);
 
         if (group == null
                 || group.getOrganizerId().equals(studentId)
@@ -87,19 +95,25 @@ public class GroupService {
             return false;
         }
 
-        return participants.get(groupId).remove(studentId);
+        return participants.remove(groupId, studentId);
     }
 
-    public synchronized boolean editGroup(Long groupId, Long requesterId, String courseTopic,
+    /**
+     * Updates group details if the requester organizes the active group, otherwise returns false.
+     *
+     * @throws IllegalArgumentException if the details are invalid or capacity is below the occupied seat count
+     */
+    public boolean editGroup(Long groupId, Long requesterId, String courseTopic,
             LocalDateTime meetingDateTime, String venue, int maxCapacity) {
-        Group group = groups.get(groupId);
+        Group group = groupId == null ? null : groups.lockById(groupId).orElse(null);
         
         if (!canManage(group, requesterId)) {
             return false;
         }
 
         validateDetails(courseTopic, meetingDateTime, venue, maxCapacity);
-        if (maxCapacity < participants.get(groupId).size()) {
+        int occupiedSeats = participants.count(groupId);
+        if (maxCapacity < occupiedSeats) {
             throw new IllegalArgumentException("Capacity is below the participant count.");
         }
         group.updateDetails(
@@ -107,12 +121,13 @@ public class GroupService {
             meetingDateTime,
             venue,
             maxCapacity,
-            participants.get(groupId).size());
+            occupiedSeats);
         return true;
     }
 
-    public synchronized boolean cancelGroup(Long groupId, Long requesterId) {
-        Group group = groups.get(groupId);
+    /** Cancels an active group and returns true, or returns false if the group is unavailable or the requester is not its organizer. */
+    public boolean cancelGroup(Long groupId, Long requesterId) {
+        Group group = groupId == null ? null : groups.lockById(groupId).orElse(null);
         if (!canManage(group, requesterId)) {
             return false;
         }
@@ -121,9 +136,10 @@ public class GroupService {
     }
 
     private boolean eligible(Long studentId, Long clubId) {
-        return clubId == null || clubs.findById(clubId)
+        boolean clubAllowsParticipation = clubId == null || clubs.lockById(clubId)
                 .map(club -> !club.isArchived() && club.isMember(studentId))
                 .orElse(false);
+        return clubAllowsParticipation && users.lockStudentForReference(studentId);
     }
 
     private boolean canManage(Group group, Long requesterId) {

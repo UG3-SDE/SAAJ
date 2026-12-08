@@ -1,42 +1,66 @@
 package edu.ukh.connect.model;
 
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.Table;
+
 import java.util.HashSet;
-import java.util.Objects;
+import org.hibernate.proxy.HibernateProxy;
 import java.util.Set;
 
 /**
  * Represents a university campus club in UKH Connect (US-03, US-04, US-05, US-13).
  */
+@Entity
+@Table(name = "clubs")
 public class Club {
+
+    protected Club() {
+    }
 
     public static final long MIN_ID = 1L;
     public static final int MAX_NAME_LENGTH = 100;
     public static final int MAX_CATEGORY_LENGTH = 50;
     public static final int MAX_DESCRIPTION_LENGTH = 500;
 
-    private final Long clubId;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long clubId;
     private String name;
     private String category;
     private String description;
     private boolean archived;
-    private final Set<Long> leaderIds;
-    private final Set<Long> memberIds;
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "club_leaders", joinColumns = @JoinColumn(name = "club_id"))
+    @Column(name = "student_id")
+    private Set<Long> leaderIds = new HashSet<>();
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "club_memberships", joinColumns = @JoinColumn(name = "club_id"))
+    @Column(name = "student_id")
+    private Set<Long> memberIds = new HashSet<>();
 
-    public Club(Long clubId, String name, String category, String description) {
-        if (isInvalidId(clubId)) {
-            throw new IllegalArgumentException("Club ID must be a positive number.");
-        }
+    /** Creates a club whose ID will be assigned on insert. */
+    public Club(String name, String category, String description) {
+        setDetails(name, category, description);
+    }
+
+    /** Validates all administrator edits before changing any field. */
+    public void setDetails(String name, String category, String description) {
         validateName(name);
         validateCategory(category);
         validateDescription(description);
 
-        this.clubId = clubId;
         this.name = name.trim();
         this.category = category.trim();
         this.description = description.trim();
-        this.archived = false;
-        this.leaderIds = new HashSet<>();
-        this.memberIds = new HashSet<>();
+
     }
 
     public Long getClubId() {
@@ -171,20 +195,28 @@ public class Club {
     }
 
     @Override
-    public boolean equals(Object obj) {
+    public final boolean equals(Object obj) {
         if (this == obj) {
             return true;
         }
-        if (!(obj instanceof Club)) {
+        if (!(obj instanceof Club other)) {
             return false;
         }
-        Club other = (Club) obj;
-        return Objects.equals(clubId, other.clubId);
+        Long id = identifier(this);
+        return id != null && id.equals(identifier(other));
+    }
+
+    private static Long identifier(Club club) {
+        if (club instanceof HibernateProxy proxy) {
+            return (Long) proxy.getHibernateLazyInitializer().getInternalIdentifier();
+        }
+        return club.clubId;
     }
 
     @Override
-    public int hashCode() {
-        return Objects.hash(clubId);
+    public final int hashCode() {
+        // A club can already belong to a HashSet when PostgreSQL assigns its ID.
+        return Club.class.hashCode();
     }
 
     @Override

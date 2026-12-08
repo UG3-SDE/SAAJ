@@ -1,5 +1,7 @@
 package edu.ukh.connect.service;
 
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import edu.ukh.connect.model.Club;
 import edu.ukh.connect.repository.ClubRepository;
 import java.util.List;
@@ -11,6 +13,8 @@ import java.util.Optional;
  * Coordinates club discovery, membership workflows, and leader-scoped club edits
  * (US-03, US-04, US-05, US-12, NFR-06, SD-02).
  */
+@Service
+@Transactional
 public class ClubService {
 
     public enum LeaveStatus {
@@ -173,24 +177,14 @@ public class ClubService {
         return clubRepository.getMemberCount(clubId);
     }
 
-    // Follows P4 SD-02: checks club status, records unique membership, and returns updated count.
-    public synchronized JoinClubResult joinClub(Long studentId, Long clubId) {
+    /** Returns the membership outcome and count, including rejection for a missing student. */
+    public JoinClubResult joinClub(Long studentId, Long clubId) {
         if (isInvalidId(studentId)) {
             throw new IllegalArgumentException("Student ID must be a positive number.");
         }
         if (isInvalidId(clubId)) {
             return JoinClubResult.rejected(ClubRepository.JoinStatus.NOT_FOUND,
                     "Club not found.", 0);
-        }
-
-        ClubRepository.ClubStatus clubStatus = clubRepository.getClubStatus(clubId);
-        if (clubStatus == ClubRepository.ClubStatus.NOT_FOUND) {
-            return JoinClubResult.rejected(ClubRepository.JoinStatus.NOT_FOUND,
-                    "Club not found.", 0);
-        }
-        if (clubStatus == ClubRepository.ClubStatus.ARCHIVED) {
-            return JoinClubResult.rejected(ClubRepository.JoinStatus.ARCHIVED,
-                    "Cannot join an archived club.", clubRepository.getMemberCount(clubId));
         }
 
         ClubRepository.JoinStatus joinStatus = clubRepository.tryAddUniqueMembership(studentId, clubId);
@@ -207,11 +201,14 @@ public class ClubService {
             return JoinClubResult.rejected(joinStatus,
                     "Cannot join an archived club.", memberCount);
         }
+        if (joinStatus == ClubRepository.JoinStatus.STUDENT_NOT_FOUND) {
+            return JoinClubResult.rejected(joinStatus, "Student not found.", memberCount);
+        }
         return JoinClubResult.rejected(ClubRepository.JoinStatus.NOT_FOUND,
                 "Club not found.", 0);
     }
 
-    public synchronized LeaveClubResult leaveClub(Long studentId, Long clubId) {
+    public LeaveClubResult leaveClub(Long studentId, Long clubId) {
         if (isInvalidId(studentId)) {
             throw new IllegalArgumentException("Student ID must be a positive number.");
         }
@@ -219,7 +216,7 @@ public class ClubService {
             return LeaveClubResult.rejected(LeaveStatus.NOT_FOUND, "Club not found.", 0);
         }
 
-        Optional<Club> clubOpt = clubRepository.findById(clubId);
+        Optional<Club> clubOpt = clubRepository.lockById(clubId);
         if (clubOpt.isEmpty()) {
             return LeaveClubResult.rejected(LeaveStatus.NOT_FOUND, "Club not found.", 0);
         }
@@ -240,13 +237,13 @@ public class ClubService {
         return LeaveClubResult.success(memberCount);
     }
     
-    public synchronized Club updateClubDetails(Long clubId, Long requesterId,
+    public Club updateClubDetails(Long clubId, Long requesterId,
             String newName, String newDescription) {
         if (isInvalidId(clubId) || isInvalidId(requesterId)) {
             throw new IllegalArgumentException("Club ID and requester ID must be positive numbers.");
         }
 
-        Club club = clubRepository.findById(clubId)
+        Club club = clubRepository.lockById(clubId)
                 .orElseThrow(() -> new NoSuchElementException("Club not found."));
 
         club.updateDetails(requesterId, newName, newDescription);

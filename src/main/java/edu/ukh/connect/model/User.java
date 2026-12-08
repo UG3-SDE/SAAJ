@@ -1,13 +1,29 @@
 package edu.ukh.connect.model;
 
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Inheritance;
+import jakarta.persistence.InheritanceType;
+import jakarta.persistence.Table;
+
 /**
  * Represents a general user of the UKH Connect platform.
  *
  * Stores common information shared by all user types.
  */
+@Entity
+@Table(name = "accounts")
+@Inheritance(strategy = InheritanceType.JOINED)
 public class User {
 
-    private final Long userId;
+    protected User() {
+    }
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long userId;
     private String displayName;
 
     /**
@@ -16,8 +32,9 @@ public class User {
      * @param userId unique user identifier
      * @param displayName user's displayed name
      */
-    public User(Long userId, String displayName) {
+    User(Long userId, String displayName) {
 
+        this(displayName);
         if (userId == null || userId <= 0) {
             throw new IllegalArgumentException(
                 "User ID must be positive."
@@ -25,6 +42,10 @@ public class User {
         }
 
         this.userId = userId;
+    }
+
+    /** Creates an account with a database-generated identity. */
+    public User(String displayName) {
         setDisplayName(displayName);
     }
 
