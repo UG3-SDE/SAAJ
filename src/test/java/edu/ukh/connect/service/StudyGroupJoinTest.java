@@ -1,6 +1,3 @@
-
-    
-  
 package edu.ukh.connect.service;
 
 import edu.ukh.connect.DatabaseTest;
@@ -98,3 +95,124 @@ class StudyGroupJoinTest extends DatabaseTest {
         assertEquals(1, participants.count(group.getId()));
     }
 
+    // TC-08-06: Archived group
+    @Test
+    void rejectJoinArchivedGroup() {
+        group.archive();
+        groups.saveAndFlush(group);
+        assertFalse(service.joinGroup(group.getId(), studentId));
+        assertEquals(1, participants.count(group.getId()));
+    }
+
+    // TC-08-07: Nonexistent group
+    @Test
+    void rejectNonexistentGroup() {
+        assertFalse(service.joinGroup(MISSING_ID, studentId));
+    }
+
+    // TC-08-08 to TC-08-10: Null, zero and negative student IDs
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(longs = {0L, -1L})
+    void rejectInvalidStudentId(Long invalidId) {
+        assertFalse(service.joinGroup(group.getId(), invalidId));
+        assertEquals(1, participants.count(group.getId()));
+    }
+
+    // TC-08-11: Normal leaving
+    @Test
+    void leaveJoinedGroup() {
+        assertTrue(service.joinGroup(group.getId(), studentId));
+        assertTrue(service.leaveGroup(group.getId(), studentId));
+        assertFalse(service.leaveGroup(group.getId(), studentId));
+        assertEquals(1, participants.count(group.getId()));
+    }
+
+    // TC-08-12: Leaving without membership
+    @Test
+    void rejectLeaveWithoutParticipation() {
+        assertFalse(service.leaveGroup(group.getId(), studentId));
+        assertEquals(1, participants.count(group.getId()));
+    }
+
+    // TC-08-13: Organizer cannot leave
+    @Test
+    void rejectOrganizerLeaving() {
+        assertFalse(service.leaveGroup(group.getId(), organizerId));
+        assertEquals(1, participants.count(group.getId()));
+    }
+
+    // TC-08-14: Seat becomes available again
+    @Test
+    void leavingGroupReleasesSeat() {
+        fillGroup();
+        assertFalse(service.joinGroup(group.getId(), extraStudentId));
+        assertTrue(service.leaveGroup(group.getId(), studentId));
+        assertEquals(CAPACITY - 1, participants.count(group.getId()));
+        assertTrue(service.joinGroup(group.getId(), extraStudentId));
+        assertEquals(CAPACITY, participants.count(group.getId()));
+    }
+
+    // TC-08-15: Meeting-time boundary (domain rule)
+    @Test
+    void rejectJoinAtOrAfterMeetingTime() {
+        LocalDateTime meeting = group.getMeetingDateTime();
+        assertTrue(group.isJoinable(1, meeting.minusSeconds(1)));
+        assertFalse(group.isJoinable(1, meeting));
+        assertFalse(group.isJoinable(1, meeting.plusSeconds(1)));
+    }
+
+    // TC-08-16: Club membership required
+    @Test
+    void rejectNonClubMember() {
+        Club club = createClub();
+        Group linkedGroup = createLinkedGroup(club);
+        assertFalse(service.joinGroup(linkedGroup.getId(), studentId));
+        assertEquals(1, participants.count(linkedGroup.getId()));
+    }
+
+    // TC-08-17: Eligible club member
+    @Test
+    void allowClubMemberToJoin() {
+        Club club = createClub();
+        assertEquals(JoinStatus.ADDED,
+                clubRepository.tryAddUniqueMembership(studentId, club.getClubId()));
+        Group linkedGroup = createLinkedGroup(club);
+        assertTrue(service.joinGroup(linkedGroup.getId(), studentId));
+        assertEquals(2, participants.count(linkedGroup.getId()));
+    }
+
+    // TC-08-18: Positive ID that does not belong to a registered student
+    @Test
+    void rejectUnregisteredStudent() {
+        assertFalse(service.joinGroup(group.getId(), MISSING_ID));
+        assertEquals(1, participants.count(group.getId()));
+    }
+
+    /** Creates a synthetic student with a database-generated ID. */
+    private Long createStudent() {
+        return users.saveAndFlush(new Student("Test Student", "Science", 2,
+                List.of(), List.of())).getUserId();
+    }
+
+    /** Fills the two available seats; the organizer occupies the first. */
+    private void fillGroup() {
+        assertTrue(service.joinGroup(group.getId(), studentId));
+        assertTrue(service.joinGroup(group.getId(), otherStudentId));
+    }
+
+    /** Creates a persisted club and registers the organizer as a member. */
+    private Club createClub() {
+        Club club = clubRepository.save(new Club("Engineering Club", "Engineering",
+                "Academic study sessions"));
+        assertEquals(JoinStatus.ADDED,
+                clubRepository.tryAddUniqueMembership(organizerId, club.getClubId()));
+        return club;
+    }
+
+    /** Creates a group restricted to the specified club. */
+    private Group createLinkedGroup(Club club) {
+        return service.createGroup("Programming", meetingTime, "UKH Library",
+                CAPACITY, organizerId, club.getClubId());
+    }
+}
