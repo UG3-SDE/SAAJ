@@ -1,8 +1,10 @@
 package edu.ukh.connect.service;
 
+import edu.ukh.connect.model.Club;
 import edu.ukh.connect.model.Group;
 import edu.ukh.connect.DatabaseTest;
 import edu.ukh.connect.model.Student;
+import edu.ukh.connect.repository.ClubRepository;
 import edu.ukh.connect.repository.ParticipantRepository;
 import edu.ukh.connect.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,10 +30,28 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Protects the transactional PostgreSQL study-group capacity rule. */
 class GroupServiceTest extends DatabaseTest {
     @Autowired private GroupService service;
+    @Autowired private ClubRepository clubs;
     @Autowired private ParticipantRepository participants;
     @Autowired private UserRepository users;
 
     @Autowired private PlatformTransactionManager transactions;
+
+    @Test
+    void creatingClubLinkedGroupRequiresMembershipInThatClub() {
+        Long organizer = createStudent();
+        Long clubId = clubs.save(new Club("Engineering", "Academic", "Study sessions")).getClubId();
+        LocalDateTime meeting = LocalDateTime.now(AdminService.BAGHDAD_ZONE).plusDays(1);
+        int groupCount = service.getAllGroups().size();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.createGroup("CSE301", meeting, "Library", 2, organizer, clubId));
+        assertEquals(groupCount, service.getAllGroups().size());
+
+        assertEquals(ClubRepository.JoinStatus.ADDED, clubs.tryAddUniqueMembership(organizer, clubId));
+        Group created = service.createGroup("CSE301", meeting, "Library", 2, organizer, clubId);
+        assertEquals(clubId, service.getGroupById(created.getId()).orElseThrow().getClubId());
+        assertEquals(1, participants.count(created.getId()));
+    }
 
     @Test
     void minimumCapacityGroupReservesFirstSeatForOrganizer() {
