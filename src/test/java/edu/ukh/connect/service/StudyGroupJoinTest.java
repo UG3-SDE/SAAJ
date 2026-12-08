@@ -1,246 +1,100 @@
 
+    
+  
 package edu.ukh.connect.service;
 
-import edu.ukh.connect.model.Group;
+import edu.ukh.connect.DatabaseTest;
 import edu.ukh.connect.model.Club;
+import edu.ukh.connect.model.Group;
+import edu.ukh.connect.model.Student;
 import edu.ukh.connect.repository.ClubRepository;
-
+import edu.ukh.connect.repository.ClubRepository.JoinStatus;
+import edu.ukh.connect.repository.GroupRepository;
+import edu.ukh.connect.repository.ParticipantRepository;
+import edu.ukh.connect.repository.UserRepository;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Tests US-08: joining and leaving study groups,
- * including capacity boundaries and invalid requests.
- */
-class StudyGroupJoinTest {
+/** Tests US-08 joining, leaving and capacity rules against PostgreSQL. */
+class StudyGroupJoinTest extends DatabaseTest {
 
-    private static final Long ORGANIZER_ID = 1L;
-    private static final Long STUDENT_ID = 2L;
-    private static final Long OTHER_STUDENT_ID = 3L;
-    private static final Long CLUB_ID = 1L;
     private static final int CAPACITY = 3;
+    private static final Long MISSING_ID = Long.MAX_VALUE;
+    private static final ZoneId BAGHDAD = ZoneId.of("Asia/Baghdad");
 
-    private ClubRepository clubRepository;
-    private GroupService service;
+    @Autowired private ClubRepository clubRepository;
+    @Autowired private GroupRepository groups;
+    @Autowired private ParticipantRepository participants;
+    @Autowired private UserRepository users;
+    @Autowired private GroupService service;
+
+    private Long organizerId;
+    private Long studentId;
+    private Long otherStudentId;
+    private Long extraStudentId;
     private Group group;
     private LocalDateTime meetingTime;
 
     @BeforeEach
     void setUp() {
-        clubRepository = new ClubRepository();
-        service = new GroupService(clubRepository);
+        organizerId = createStudent();
+        studentId = createStudent();
+        otherStudentId = createStudent();
+        extraStudentId = createStudent();
 
-        meetingTime = LocalDateTime
-                .now(ZoneId.of("Asia/Baghdad"))
-                .plusDays(1);
-
-        group = service.createGroup(
-                "Software Engineering",
-                meetingTime,
-                "UKH Library",
-                CAPACITY,
-                ORGANIZER_ID,
-                null
-        );
+        meetingTime = LocalDateTime.now(BAGHDAD).plusDays(1);
+        group = service.createGroup("Software Engineering", meetingTime,
+                "UKH Library", CAPACITY, organizerId, null);
     }
 
-    // Normal joining
+    // TC-08-01: Normal joining
     @Test
     void joinAvailableGroup() {
-        assertTrue(service.joinGroup(
-                group.getId(), STUDENT_ID));
+        assertTrue(service.joinGroup(group.getId(), studentId));
+        assertEquals(2, participants.count(group.getId()));
     }
 
-    // Last available seat
+    // TC-08-02: Last available seat
     @Test
     void joinLastAvailableSeat() {
-        service.joinGroup(group.getId(), STUDENT_ID);
-
-        assertTrue(service.joinGroup(
-                group.getId(), OTHER_STUDENT_ID));
+        assertTrue(service.joinGroup(group.getId(), studentId));
+        assertTrue(service.joinGroup(group.getId(), otherStudentId));
+        assertEquals(CAPACITY, participants.count(group.getId()));
     }
 
-    // Full capacity
+    // TC-08-03: Full capacity
     @Test
     void rejectJoinWhenGroupIsFull() {
-        service.joinGroup(group.getId(), STUDENT_ID);
-        service.joinGroup(group.getId(), OTHER_STUDENT_ID);
-
-        assertFalse(service.joinGroup(
-                group.getId(), 4L));
+        fillGroup();
+        assertFalse(service.joinGroup(group.getId(), extraStudentId));
+        assertEquals(CAPACITY, participants.count(group.getId()));
     }
 
-    // Duplicate participation
+    // TC-08-04: Duplicate participation
     @Test
     void rejectDuplicateJoin() {
-        assertTrue(service.joinGroup(
-                group.getId(), STUDENT_ID));
-
-        assertFalse(service.joinGroup(
-                group.getId(), STUDENT_ID));
-
-        // Duplicate request must not consume a seat.
-        assertTrue(service.joinGroup(
-                group.getId(), OTHER_STUDENT_ID));
+        assertTrue(service.joinGroup(group.getId(), studentId));
+        assertFalse(service.joinGroup(group.getId(), studentId));
+        assertEquals(2, participants.count(group.getId()));
+        assertTrue(service.joinGroup(group.getId(), otherStudentId));
     }
 
-    // Cancelled group
+    // TC-08-05: Cancelled group
     @Test
     void rejectJoinCancelledGroup() {
-        assertTrue(service.cancelGroup(
-                group.getId(), ORGANIZER_ID));
-
-        assertFalse(service.joinGroup(
-                group.getId(), STUDENT_ID));
+        assertTrue(service.cancelGroup(group.getId(), organizerId));
+        assertFalse(service.joinGroup(group.getId(), studentId));
+        assertEquals(1, participants.count(group.getId()));
     }
 
-    // Archived group
-    @Test
-    void rejectJoinArchivedGroup() {
-        group.archive();
-
-        assertFalse(service.joinGroup(
-                group.getId(), STUDENT_ID));
-    }
-
-    // Nonexistent group
-    @Test
-    void rejectNonexistentGroup() {
-        assertFalse(service.joinGroup(
-                999L, STUDENT_ID));
-    }
-
-    // Null student ID
-    @Test
-    void rejectNullStudentId() {
-        assertFalse(service.joinGroup(
-                group.getId(), null));
-    }
-
-    // Zero student ID
-    @Test
-    void rejectZeroStudentId() {
-        assertFalse(service.joinGroup(
-                group.getId(), 0L));
-    }
-
-    // Negative student ID
-    @Test
-    void rejectNegativeStudentId() {
-        assertFalse(service.joinGroup(
-                group.getId(), -1L));
-    }
-
-    // Normal leaving
-    @Test
-    void leaveJoinedGroup() {
-        assertTrue(service.joinGroup(
-                group.getId(), STUDENT_ID));
-
-        assertTrue(service.leaveGroup(
-                group.getId(), STUDENT_ID));
-
-        assertFalse(service.leaveGroup(
-                group.getId(), STUDENT_ID));
-    }
-
-    // Leaving without membership
-    @Test
-    void rejectLeaveWithoutParticipation() {
-        assertFalse(service.leaveGroup(
-                group.getId(), STUDENT_ID));
-    }
-
-    // Organizer cannot leave
-    @Test
-    void rejectOrganizerLeaving() {
-        assertFalse(service.leaveGroup(
-                group.getId(), ORGANIZER_ID));
-    }
-
-    // Seat becomes available again
-    @Test
-    void leavingGroupReleasesSeat() {
-        service.joinGroup(group.getId(), STUDENT_ID);
-        service.joinGroup(group.getId(), OTHER_STUDENT_ID);
-
-        assertFalse(service.joinGroup(
-                group.getId(), 4L));
-
-        assertTrue(service.leaveGroup(
-                group.getId(), STUDENT_ID));
-
-        assertTrue(service.joinGroup(
-                group.getId(), 4L));
-    }
-
-    // Meeting-time boundary
-    @Test
-    void rejectJoinAtOrAfterMeetingTime() {
-        assertTrue(group.isJoinable(
-                1, meetingTime.minusSeconds(1)));
-
-        assertFalse(group.isJoinable(
-                1, meetingTime));
-
-        assertFalse(group.isJoinable(
-                1, meetingTime.plusSeconds(1)));
-    }
-
-    // Club membership required
-    @Test
-    void rejectNonClubMember() {
-        Club club = createClub();
-
-        Group linkedGroup = service.createGroup(
-                "Programming",
-                meetingTime,
-                "UKH Library",
-                CAPACITY,
-                ORGANIZER_ID,
-                club.getClubId()
-        );
-
-        assertFalse(service.joinGroup(
-                linkedGroup.getId(), STUDENT_ID));
-    }
-
-    // Eligible club member
-    @Test
-    void allowClubMemberToJoin() {
-        Club club = createClub();
-        club.addMember(STUDENT_ID);
-
-        Group linkedGroup = service.createGroup(
-                "Programming",
-                meetingTime,
-                "UKH Library",
-                CAPACITY,
-                ORGANIZER_ID,
-                club.getClubId()
-        );
-
-        assertTrue(service.joinGroup(
-                linkedGroup.getId(), STUDENT_ID));
-    }
-
-    // Constructor
-    private Club createClub() {
-        Club club = new Club(
-                CLUB_ID,
-                "Engineering Club",
-                "Engineering",
-                "Academic study sessions"
-        );
-
-        club.addMember(ORGANIZER_ID);
-        clubRepository.save(club);
-
-        return club;
-    }
-}
