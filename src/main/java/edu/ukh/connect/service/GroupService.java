@@ -66,6 +66,15 @@ public class GroupService {
         return summaries.findUpcomingClubGroups(clubId, LocalDateTime.now(BAGHDAD));
     }
 
+    /** Lists upcoming groups joined or organized by the requesting student, in meeting order. */
+    @Transactional(readOnly = true)
+    public List<GroupSummary> getUpcomingStudentGroups(Long requestingStudentId) {
+        if (requestingStudentId == null || requestingStudentId <= 0) {
+            return List.of();
+        }
+        return summaries.findUpcomingStudentGroups(requestingStudentId, LocalDateTime.now(BAGHDAD));
+    }
+
     public Optional<Group> getGroupById(Long id) {
         return id == null ? Optional.empty() : groups.findById(id);
     }

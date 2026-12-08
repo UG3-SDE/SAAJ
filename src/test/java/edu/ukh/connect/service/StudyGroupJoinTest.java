@@ -284,6 +284,22 @@ class StudyGroupJoinTest extends DatabaseTest {
         assertTrue(service.getUpcomingClubGroups(null).isEmpty());
     }
 
+    @Test
+    void upcomingStudentGroupsIncludeJoinedAndOrganizedSessionsOnce() {
+        Group organized = service.createGroup("Physics", meetingTime.minusHours(1), "Lab", 2, studentId, null);
+        fillGroup();
+        List<GroupSummary> upcoming = service.getUpcomingStudentGroups(studentId);
+        assertEquals(List.of(organized.getId(), group.getId()), upcoming.stream().map(GroupSummary::id).toList());
+        assertEquals(CAPACITY, upcoming.get(1).participantCount());
+        assertTrue(service.getUpcomingStudentGroups(extraStudentId).isEmpty());
+
+        assertTrue(service.leaveGroup(group.getId(), studentId));
+        assertEquals(List.of(organized.getId()), service.getUpcomingStudentGroups(studentId)
+                .stream().map(GroupSummary::id).toList());
+        assertTrue(service.cancelGroup(organized.getId(), studentId));
+        assertTrue(service.getUpcomingStudentGroups(studentId).isEmpty());
+    }
+
     /** Creates a synthetic student with a database-generated ID. */
     private Long createStudent() {
         return users.saveAndFlush(new Student("Test Student", "Science", 2,
