@@ -160,6 +160,37 @@ class StudyGroupJoinTest extends DatabaseTest {
         assertEquals(CAPACITY, participants.count(group.getId()));
     }
 
+    @Test
+    void cancelledGroupRetainsParticipantOnLeave() {
+        assertTrue(service.joinGroup(group.getId(), studentId));
+        assertTrue(service.cancelGroup(group.getId(), organizerId));
+        assertLeaveRejectedWithBothSeatsRetained();
+    }
+
+    @Test
+    void archivedGroupRetainsParticipantOnLeave() {
+        assertTrue(service.joinGroup(group.getId(), studentId));
+        group.archive();
+        groups.saveAndFlush(group);
+        assertLeaveRejectedWithBothSeatsRetained();
+    }
+
+    @Test
+    void pastGroupRetainsParticipantOnLeave() {
+        assertTrue(service.joinGroup(group.getId(), studentId));
+        sql.update("update study_groups set meeting_date_time = ? where id = ?",
+                LocalDateTime.now(BAGHDAD).minusDays(1), group.getId());
+        assertLeaveRejectedWithBothSeatsRetained();
+    }
+
+    private void assertLeaveRejectedWithBothSeatsRetained() {
+        assertFalse(service.leaveGroup(group.getId(), studentId));
+        List<Long> roster = sql.queryForList("select student_id from group_participants where group_id = ?",
+                Long.class, group.getId());
+        assertEquals(2, roster.size());
+        assertTrue(roster.containsAll(List.of(organizerId, studentId)));
+    }
+
     // TC-08-15: Meeting-time boundary (domain rule)
     @Test
     void rejectJoinAtOrAfterMeetingTime() {
