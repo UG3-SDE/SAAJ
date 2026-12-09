@@ -75,6 +75,25 @@ public class Student extends User {
     }
 
     /**
+     * Updates all editable profile fields after validating the complete change.
+     *
+     * @throws IllegalArgumentException if any field is invalid
+     */
+    public void updateProfile(String displayName, String department, Integer yearOfStudy,
+            List<String> courses, List<String> interests) {
+        String validatedDepartment = validateDepartment(department);
+        Integer validatedYear = validateYearOfStudy(yearOfStudy);
+        List<String> validatedCourses = validateList(courses, "Courses");
+        List<String> validatedInterests = validateList(interests, "Interests");
+
+        setDisplayName(displayName);
+        this.department = validatedDepartment;
+        this.yearOfStudy = validatedYear;
+        this.courses = validatedCourses;
+        this.interests = validatedInterests;
+    }
+
+    /**
      * Returns the student's department.
      *
      * @return department
@@ -116,14 +135,17 @@ public class Student extends User {
      * @param department new department
      */
     public void setDepartment(String department) {
+        this.department = validateDepartment(department);
+    }
 
+    private String validateDepartment(String department) {
         if (department == null || department.isBlank()) {
             throw new IllegalArgumentException(
                 "Department cannot be empty."
             );
         }
 
-        this.department = department.trim();
+        return department.trim();
     }
 
     /**
@@ -132,14 +154,17 @@ public class Student extends User {
      * @param yearOfStudy new study year
      */
     public void setYearOfStudy(Integer yearOfStudy) {
+        this.yearOfStudy = validateYearOfStudy(yearOfStudy);
+    }
 
+    private Integer validateYearOfStudy(Integer yearOfStudy) {
         if (yearOfStudy == null || yearOfStudy <= 0) {
             throw new IllegalArgumentException(
                 "Year of study must be a positive number."
             );
         }
 
-        this.yearOfStudy = yearOfStudy;
+        return yearOfStudy;
     }
 
     /**

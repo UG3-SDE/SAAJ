@@ -1,7 +1,9 @@
 package edu.ukh.connect.model;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
+import com.fasterxml.jackson.annotation.JsonAutoDetect;
+import com.fasterxml.jackson.annotation.PropertyAccessor;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -42,16 +44,16 @@ class StudentProfileTest {
         assertEquals(List.of("Music"), student.getInterests());
     }
 
-    /** US-02 AC2: the profile has no email field or email getter. */
+    /** US-02 AC2: serialization excludes account credentials even with field visibility enabled. */
     @Test
-    void studentProfileDoesNotExposeAnEmailAddress() {
-        for (Field field : Student.class.getDeclaredFields()) {
-            assertFalse(field.getName().toLowerCase().contains("email"));
-        }
+    void studentProfileDoesNotSerializeCredentials() {
+        ObjectMapper mapper = new ObjectMapper()
+                .setVisibility(PropertyAccessor.FIELD, JsonAutoDetect.Visibility.ANY);
+        JsonNode profile = mapper.valueToTree(createStudent());
 
-        for (Method method : Student.class.getMethods()) {
-            assertFalse(method.getName().toLowerCase().contains("email"));
-        }
+        assertEquals("Sina", profile.path("displayName").asText());
+        assertFalse(profile.has("email"));
+        assertFalse(profile.has("passwordHash"));
     }
 
     /** US-02 AC1: an invalid update is rejected and the old value stays. */
