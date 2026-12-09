@@ -1,5 +1,7 @@
 package edu.ukh.connect.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -25,6 +27,12 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long userId;
     private String displayName;
+    @JsonIgnore
+    @Column(name = "email")
+    private String email;
+    @JsonIgnore
+    @Column(name = "password_hash")
+    private String passwordHash;
 
     /**
      * Creates a user with a unique ID and display name.
@@ -56,6 +64,11 @@ public class User {
      */
     public Long getUserId() {
         return userId;
+    }
+
+    /** Indicates whether the account has both credential fields stored. */
+    public boolean hasStoredCredentials() {
+        return email != null && passwordHash != null;
     }
 
     /**
