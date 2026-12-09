@@ -1,5 +1,7 @@
 package edu.ukh.connect.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import edu.ukh.connect.DatabaseTest;
 import edu.ukh.connect.model.Student;
 import edu.ukh.connect.model.User;
@@ -9,14 +11,18 @@ import java.util.NoSuchElementException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Verifies owner-only profile updates and durable validation for US-02. */
+/** Verifies owner-only profile updates and safe profile reads for US-02. */
 class StudentServiceTest extends DatabaseTest {
     @Autowired private StudentService students;
     @Autowired private UserRepository users;
+    @Autowired private JdbcTemplate sql;
+    @Autowired private ObjectMapper json;
 
     private Long studentId;
 
@@ -66,6 +72,48 @@ class StudentServiceTest extends DatabaseTest {
         assertThrows(NoSuchElementException.class, () -> students.updateProfile(accountId, accountId,
                 "Changed", "Engineering", 3, List.of(), List.of()));
         assertEquals("Test account", users.findById(accountId).orElseThrow().getDisplayName());
+    }
+
+    @Test
+    void anotherStudentReceivesExactlyThePublicFieldsOfACredentialedProfile() throws Exception {
+        Long viewerId = users.saveAndFlush(new Student("Test viewer", "Arts", 1,
+                List.of(), List.of())).getUserId();
+        assertEquals(1, sql.update("""
+                update accounts set email = 'profile-fixture-' || user_id || '@example.invalid',
+                    password_hash = 'profile-fixture-' || user_id
+                where user_id = ?
+                """, studentId));
+        assertTrue(loadStudent().hasStoredCredentials());
+
+        JsonNode response = json.valueToTree(students.getPublicProfile(studentId, viewerId).orElseThrow());
+        JsonNode expected = json.readTree("""
+                {
+                    "displayName": "Test student",
+                    "department": "Science",
+                    "yearOfStudy": 2,
+                    "courses": ["Biology"],
+                    "interests": ["Chess"]
+                }
+                """);
+        assertTrue(expected.equals(response), "The serialized profile must contain exactly the five public fields.");
+    }
+
+    @Test
+    void absentUnknownAndNonStudentRequestersCannotReadProfiles() {
+        Long accountId = users.saveAndFlush(new User("Test account")).getUserId();
+
+        assertThrows(SecurityException.class, () -> students.getPublicProfile(studentId, null));
+        assertThrows(SecurityException.class, () -> students.getPublicProfile(studentId, Long.MAX_VALUE));
+        assertThrows(SecurityException.class, () -> students.getPublicProfile(studentId, accountId));
+    }
+
+    @Test
+    void nonStudentMissingAndInvalidTargetsHaveNoPublicProfile() {
+        Long accountId = users.saveAndFlush(new User("Test account")).getUserId();
+
+        assertTrue(students.getPublicProfile(accountId, studentId).isEmpty());
+        assertTrue(students.getPublicProfile(Long.MAX_VALUE, studentId).isEmpty());
+        assertTrue(students.getPublicProfile(null, studentId).isEmpty());
     }
 
     private Student loadStudent() {

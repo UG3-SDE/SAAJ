@@ -1,9 +1,11 @@
 package edu.ukh.connect.service;
 
+import edu.ukh.connect.model.PublicStudentProfile;
 import edu.ukh.connect.model.Student;
 import edu.ukh.connect.repository.UserRepository;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,10 +34,31 @@ public class StudentService {
             throw new SecurityException("Only the student can edit their own profile.");
         }
 
-        Student student = users.findById(studentId)
-                .filter(Student.class::isInstance)
-                .map(Student.class::cast)
+        Student student = findStudent(studentId)
                 .orElseThrow(() -> new NoSuchElementException("Student profile not found."));
         student.updateProfile(displayName, department, yearOfStudy, courses, interests);
+    }
+
+    /**
+     * Returns the target's public profile, or empty if no student profile exists for that ID.
+     * The caller supplies the signed-in student's ID as requesterId.
+     *
+     * @throws SecurityException if the requester does not have a student profile
+     */
+    @Transactional(readOnly = true)
+    public Optional<PublicStudentProfile> getPublicProfile(Long studentId, Long requesterId) {
+        if (findStudent(requesterId).isEmpty()) {
+            throw new SecurityException("Only a signed-in student can view student profiles.");
+        }
+        return findStudent(studentId).map(student -> new PublicStudentProfile(
+                student.getDisplayName(), student.getDepartment(), student.getYearOfStudy(),
+                student.getCourses(), student.getInterests()));
+    }
+
+    private Optional<Student> findStudent(Long studentId) {
+        if (studentId == null || studentId <= 0) {
+            return Optional.empty();
+        }
+        return users.findById(studentId).filter(Student.class::isInstance).map(Student.class::cast);
     }
 }
