@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import edu.ukh.connect.model.Club;
 import edu.ukh.connect.model.ClubDetails;
+import edu.ukh.connect.model.ClubPageDetails;
 import edu.ukh.connect.repository.ClubRepository;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -122,9 +123,14 @@ public class ClubService {
     }
 
     private final ClubRepository clubRepository;
+    private final AnnouncementService announcements;
+    private final GroupService groups;
 
-    public ClubService(ClubRepository clubRepository) {
+    /** Creates the club service with the related announcement and group readers. */
+    public ClubService(ClubRepository clubRepository, AnnouncementService announcements, GroupService groups) {
         this.clubRepository = Objects.requireNonNull(clubRepository, "ClubRepository cannot be null.");
+        this.announcements = Objects.requireNonNull(announcements);
+        this.groups = Objects.requireNonNull(groups);
     }
 
     public List<Club> getActiveClubs() {
@@ -155,6 +161,17 @@ public class ClubService {
                 .map(club -> new ClubDetails(club.getClubId(), club.getName(), club.getCategory(),
                         club.getDescription(), club.getMemberCount(),
                         clubRepository.findLeaderDisplayNames(club.getClubId())));
+    }
+
+    /**
+     * Returns active club details and linked upcoming groups, with announcements for current members only.
+     * Returns empty when the club is missing, archived or invalid.
+     */
+    @Transactional(readOnly = true)
+    public Optional<ClubPageDetails> getClubPageDetails(Long clubId, Long requesterId) {
+        return getActiveClubDetails(clubId)
+                .map(details -> new ClubPageDetails(details, announcements.listVisibleForMember(clubId, requesterId),
+                        groups.getUpcomingClubGroups(clubId)));
     }
 
     public List<Club> getJoinedClubs(Long studentId) {

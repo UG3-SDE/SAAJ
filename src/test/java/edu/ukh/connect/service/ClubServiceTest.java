@@ -1,26 +1,35 @@
 package edu.ukh.connect.service;
 
 import edu.ukh.connect.DatabaseTest;
+import edu.ukh.connect.model.Announcement;
 import edu.ukh.connect.model.Club;
 import edu.ukh.connect.model.ClubDetails;
+import edu.ukh.connect.model.ClubPageDetails;
+import edu.ukh.connect.model.GroupSummary;
 import edu.ukh.connect.model.Student;
 import edu.ukh.connect.repository.ClubRepository;
 import edu.ukh.connect.repository.UserRepository;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Checks club details, membership counts and club-scoped edits for US-03 through US-05. */
+/** Checks club details, membership counts, club-scoped edits and related content visibility. */
 class ClubServiceTest extends DatabaseTest {
     @Autowired private ClubService clubs;
     @Autowired private ClubRepository repository;
     @Autowired private UserRepository users;
+    @Autowired private AnnouncementService announcements;
+    @Autowired private GroupService groups;
+    @Autowired private AdminService admins;
+    @Autowired private JdbcTemplate sql;
 
     private Long leaderId;
     private Long studentId;
@@ -118,6 +127,53 @@ class ClubServiceTest extends DatabaseTest {
         assertTrue(clubs.getActiveClubDetails(clubId).isEmpty());
         assertTrue(clubs.getActiveClubDetails(Long.MAX_VALUE).isEmpty());
         assertTrue(clubs.getActiveClubDetails(null).isEmpty());
+    }
+
+    @Test
+    void clubPageShowsOnlyVisibleMemberAnnouncementsAndLinkedUpcomingGroups() {
+        assertTrue(clubs.joinClub(studentId, clubId).isSuccess());
+        Long visibleId = announcements.publish(clubId, leaderId, "Practice", "Meet on Friday.")
+                .getAnnouncementId();
+        Long hiddenId = announcements.publish(clubId, leaderId, "Removed update", "Moderated content.")
+                .getAnnouncementId();
+        Long adminId = student("Test admin");
+        sql.update("insert into administrators(user_id) values (?)", adminId);
+        assertTrue(admins.hideAnnouncement(adminId, hiddenId, "Test moderation"));
+
+        Club otherClub = new Club("Movie", "Arts", "Weekly screenings");
+        otherClub.assignLeader(leaderId);
+        otherClub.addMember(studentId);
+        Long otherId = repository.save(otherClub).getClubId();
+        announcements.publish(otherId, leaderId, "Screening", "Meet in the hall.");
+
+        LocalDateTime meeting = LocalDateTime.now(AdminService.BAGHDAD_ZONE).plusDays(1).withNano(0);
+        Long groupId = groups.createGroup("Robotics", meeting, "Library", 3, leaderId, clubId).getId();
+        Long cancelledId = groups.createGroup("Electronics", meeting, "Lab", 3, leaderId, clubId).getId();
+        assertTrue(groups.cancelGroup(cancelledId, leaderId));
+        groups.createGroup("Film studies", meeting, "Hall", 3, leaderId, otherId);
+
+        ClubPageDetails memberPage = clubs.getClubPageDetails(clubId, studentId).orElseThrow();
+        assertEquals(clubId, memberPage.club().clubId());
+        assertEquals(List.of(visibleId),
+                memberPage.announcements().stream().map(Announcement::getAnnouncementId).toList());
+        assertEquals(List.of(new GroupSummary(groupId, "Robotics", meeting, "Library", "Test leader", 1, 3)),
+                memberPage.upcomingGroups());
+
+        assertTrue(clubs.leaveClub(studentId, clubId).isSuccess());
+        ClubPageDetails formerMemberPage = clubs.getClubPageDetails(clubId, studentId).orElseThrow();
+        assertTrue(formerMemberPage.announcements().isEmpty());
+        assertEquals(memberPage.upcomingGroups(), formerMemberPage.upcomingGroups());
+    }
+
+    @Test
+    void clubPageIsUnavailableForArchivedOrMissingClubs() {
+        announcements.publish(clubId, leaderId, "Practice", "Meet on Friday.");
+        LocalDateTime meeting = LocalDateTime.now(AdminService.BAGHDAD_ZONE).plusDays(1);
+        groups.createGroup("Robotics", meeting, "Library", 3, leaderId, clubId);
+        assertTrue(repository.archiveById(clubId));
+
+        assertTrue(clubs.getClubPageDetails(clubId, leaderId).isEmpty());
+        assertTrue(clubs.getClubPageDetails(Long.MAX_VALUE, leaderId).isEmpty());
     }
 
     private void assertDetails(Long id, String name, String description) {
