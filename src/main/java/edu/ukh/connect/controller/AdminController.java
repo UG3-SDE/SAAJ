@@ -19,10 +19,12 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
  * Handles the administrator governance and direct moderation dashboard (US-13, US-14, NFR-06).
@@ -93,6 +95,105 @@ public class AdminController {
         return "redirect:/admin";
     }
 
+    /** Creates a new active club (US-13 AC1); rejects non-admins with HTTP 403. */
+    @PostMapping("/clubs")
+    public String createClub(
+            @RequestParam String name,
+            @RequestParam String category,
+            @RequestParam String description,
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
+        Long adminId = requireSessionAdmin(session);
+        try {
+            Club created = adminService.createClub(adminId, name, category, description);
+            redirectAttributes.addFlashAttribute(
+                    "successMessage", "Created club: " + created.getName() + ".");
+        } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/admin";
+    }
+
+    /** Updates an active club's details (US-13 AC1); rejects non-admins (403) and missing clubs (404). */
+    @PostMapping("/clubs/{clubId}/edit")
+    public String editClub(
+            @PathVariable Long clubId,
+            @RequestParam String name,
+            @RequestParam String category,
+            @RequestParam String description,
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
+        Long adminId = requireSessionAdmin(session);
+        try {
+            Club updated = adminService.editClub(adminId, clubId, name, category, description);
+            redirectAttributes.addFlashAttribute(
+                    "successMessage", "Updated club: " + updated.getName() + ".");
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/admin";
+    }
+
+    /** Archives an active club (US-13 AC1); rejects non-admins (403) and missing clubs (404). */
+    @PostMapping("/clubs/{clubId}/archive")
+    public String archiveClub(
+            @PathVariable Long clubId,
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
+        Long adminId = requireSessionAdmin(session);
+        try {
+            boolean archived = adminService.archiveClub(adminId, clubId);
+            String key = archived ? "successMessage" : "errorMessage";
+            String message = archived ? "Club archived successfully." : "Club is already archived.";
+            redirectAttributes.addFlashAttribute(key, message);
+        } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/admin";
+    }
+
+    /** Assigns an existing student as club leader (US-13 AC1); rejects non-admins (403) and missing targets (404). */
+    @PostMapping("/clubs/{clubId}/leaders")
+    public String assignLeader(
+            @PathVariable Long clubId,
+            @RequestParam Long studentId,
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
+        Long adminId = requireSessionAdmin(session);
+        try {
+            boolean assigned = adminService.assignClubLeader(adminId, clubId, studentId);
+            String key = assigned ? "successMessage" : "errorMessage";
+            String message = assigned
+                    ? "Club leader assigned."
+                    : "Student is already a leader of this club.";
+            redirectAttributes.addFlashAttribute(key, message);
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/admin";
+    }
+
+    /** Removes a student's club leadership (US-13 AC1); rejects non-admins (403) and missing clubs (404). */
+    @PostMapping("/clubs/{clubId}/leaders/remove")
+    public String removeLeader(
+            @PathVariable Long clubId,
+            @RequestParam Long studentId,
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
+        Long adminId = requireSessionAdmin(session);
+        try {
+            boolean removed = adminService.removeClubLeader(adminId, clubId, studentId);
+            String key = removed ? "successMessage" : "errorMessage";
+            String message = removed
+                    ? "Club leader removed."
+                    : "Student is not currently a leader of this club.";
+            redirectAttributes.addFlashAttribute(key, message);
+        } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/admin";
+    }
+
     /** Returns HTTP 403 and the access-denied page for unauthorized admin requests. */
     @ExceptionHandler(SecurityException.class)
     @ResponseStatus(HttpStatus.FORBIDDEN)
@@ -111,6 +212,14 @@ public class AdminController {
     @ExceptionHandler(NoSuchElementException.class)
     public ResponseEntity<String> handleNotFound(NoSuchElementException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ex.getMessage());
+    }
+
+    private Long requireSessionAdmin(HttpSession session) {
+        Object storedId = session.getAttribute(SESSION_USER_ID);
+        if (!(storedId instanceof Long userId) || !adminService.isAdmin(userId)) {
+            throw new SecurityException("Administrator privileges are required for this action.");
+        }
+        return userId;
     }
 
     private Optional<User> resolveDashboardUser(HttpSession session, List<User> accounts) {
