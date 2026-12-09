@@ -27,6 +27,7 @@ public class Group {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private String courseTopic;
+    private String description = "";
     private LocalDateTime meetingDateTime;
     private String venue;
     private int maxCapacity;
@@ -87,6 +88,11 @@ public class Group {
 
     public String getCourseTopic() {
         return courseTopic;
+    }
+
+    /** Returns the organizer's description, or an empty string when none was supplied. */
+    public String getDescription() {
+        return description;
     }
 
     public LocalDateTime getMeetingDateTime() {
@@ -158,7 +164,7 @@ public class Group {
     }
 
     /**
-     * Updates group details without exceeding capacity.
+     * Updates group details without exceeding capacity and preserves the current description.
      */
     public void updateDetails(
             String courseTopic,
@@ -166,7 +172,15 @@ public class Group {
             String venue,
             int maxCapacity,
             int currentParticipants) {
+        updateDetails(courseTopic, meetingDateTime, venue, maxCapacity, currentParticipants, null);
+    }
 
+    /**
+     * Updates group details and optionally replaces the description. A null description
+     * preserves the current value and a blank description clears it.
+     */
+    public void updateDetails(String courseTopic, LocalDateTime meetingDateTime, String venue,
+            int maxCapacity, int currentParticipants, String description) {
         if (!isActive(LocalDateTime.now(BAGHDAD))) {
             throw new IllegalStateException(
                     "Only active groups can be edited.");
@@ -187,6 +201,9 @@ public class Group {
         this.meetingDateTime = meetingDateTime;
         this.venue = venue.trim();
         this.maxCapacity = maxCapacity;
+        if (description != null) {
+            this.description = description.strip();
+        }
     }
 
     /**
