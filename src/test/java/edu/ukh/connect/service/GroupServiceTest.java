@@ -79,6 +79,53 @@ class GroupServiceTest extends DatabaseTest {
     }
 
     @Test
+    void organizerEditsVenueAndDescriptionAndLegacyEditKeepsDescription() {
+        Long organizer = createStudent();
+        Long student = createStudent();
+        LocalDateTime meeting = LocalDateTime.now(AdminService.BAGHDAD_ZONE).plusDays(1);
+        Long id = service.createGroup("CSE301", meeting, "Library", 3, organizer, null).getId();
+        assertEquals("", service.getGroupById(id).orElseThrow().getDescription());
+
+        assertFalse(service.editGroup(id, student, "CSE301", meeting, "Other room", 3, "Denied"));
+        Group unchanged = service.getGroupById(id).orElseThrow();
+        assertEquals("Library", unchanged.getVenue());
+        assertEquals("", unchanged.getDescription());
+
+        assertTrue(service.editGroup(id, organizer, "CSE301", meeting, " Room 2 ", 3, " Review concurrency "));
+        Group updated = service.getGroupById(id).orElseThrow();
+        assertEquals("CSE301", updated.getCourseTopic());
+        assertEquals("Room 2", updated.getVenue());
+        assertEquals("Review concurrency", updated.getDescription());
+        assertTrue(updated.isActive(LocalDateTime.now(AdminService.BAGHDAD_ZONE)));
+
+        assertTrue(service.editGroup(id, organizer, "CSE301", meeting, "Room 3", 3));
+        assertEquals("Review concurrency", service.getGroupById(id).orElseThrow().getDescription());
+        assertTrue(service.editGroup(id, organizer, "CSE301", meeting, "Room 3", 3, " "));
+        assertEquals("", service.getGroupById(id).orElseThrow().getDescription());
+    }
+
+    @Test
+    void capacityBelowFourEnrolledRejectsTheWholeEdit() {
+        Long organizer = createStudent();
+        LocalDateTime meeting = LocalDateTime.now(AdminService.BAGHDAD_ZONE).plusDays(1);
+        Long id = service.createGroup("CSE301", meeting, "Library", 4, organizer, null).getId();
+        assertTrue(service.editGroup(id, organizer, "CSE301", meeting, "Library", 4, "Original plan"));
+        for (int seat = 1; seat < 4; seat++) {
+            assertTrue(service.joinGroup(id, createStudent()));
+        }
+
+        IllegalArgumentException rejection = assertThrows(IllegalArgumentException.class,
+                () -> service.editGroup(id, organizer, "Changed", meeting, "Room 2", 3, "Changed plan"));
+        assertEquals("Capacity is below the participant count.", rejection.getMessage());
+        Group unchanged = service.getGroupById(id).orElseThrow();
+        assertEquals("CSE301", unchanged.getCourseTopic());
+        assertEquals("Library", unchanged.getVenue());
+        assertEquals("Original plan", unchanged.getDescription());
+        assertEquals(4, unchanged.getMaxCapacity());
+        assertEquals(4, participants.count(id));
+    }
+
+    @Test
     void rolledBackJoinReleasesTheSeatAndOrganizerEditsPersist() {
         Long organizer = createStudent();
         Long student = createStudent();
@@ -94,7 +141,9 @@ class GroupServiceTest extends DatabaseTest {
         assertFalse(service.editGroup(id, student, "Changed", meeting, "Room 2", 3));
         assertTrue(service.editGroup(id, organizer, "Changed", meeting, "Room 2", 3));
         assertEquals(3, service.getGroupById(id).orElseThrow().getMaxCapacity());
+        assertEquals(GroupService.LeaveResult.ORGANIZER_CANNOT_LEAVE, service.leaveGroupWithResult(id, organizer));
         assertFalse(service.leaveGroup(id, organizer));
+        assertEquals(2, participants.count(id));
         assertTrue(service.leaveGroup(id, student));
         assertTrue(service.cancelGroup(id, organizer));
         assertFalse(service.joinGroup(id, student));
