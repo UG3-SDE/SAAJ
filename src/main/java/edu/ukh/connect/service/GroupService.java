@@ -158,6 +158,22 @@ public class GroupService {
     }
 
     /**
+     * Removes an ordinary participant from an active group at the organizer's request.
+     * Returns true only when a seat is released.
+     */
+    public boolean removeParticipant(Long groupId, Long requesterId, Long participantId) {
+        if (groupId == null || groupId <= 0 || requesterId == null || requesterId <= 0
+                || participantId == null || participantId <= 0) {
+            return false;
+        }
+        Group group = groups.lockById(groupId).orElse(null);
+        if (!canManage(group, requesterId) || group.getOrganizerId().equals(participantId)) {
+            return false;
+        }
+        return participants.remove(groupId, participantId);
+    }
+
+    /**
      * Updates group details if the requester organizes the active group, otherwise returns false.
      *
      * @throws IllegalArgumentException if the details are invalid or capacity is below the occupied seat count
