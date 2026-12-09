@@ -132,6 +132,15 @@ public class ClubRepository {
                 """, Club.class).setParameter("student", studentId).getResultList();
     }
 
+    /** Returns the assigned leaders' display names in alphabetical order. */
+    public List<String> findLeaderDisplayNames(Long clubId) {
+        return database.createQuery("""
+                select u.displayName from User u, Club c
+                where c.clubId = :club and u.userId member of c.leaderIds
+                order by u.displayName
+                """, String.class).setParameter("club", clubId).getResultList();
+    }
+
     /** Adds one membership, reporting a missing student or club, archived club, or duplicate. */
     public JoinStatus tryAddUniqueMembership(Long studentId, Long clubId) {
         if (isInvalidId(studentId)) {

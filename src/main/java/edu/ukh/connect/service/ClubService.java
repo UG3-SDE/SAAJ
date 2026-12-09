@@ -3,6 +3,7 @@ package edu.ukh.connect.service;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import edu.ukh.connect.model.Club;
+import edu.ukh.connect.model.ClubDetails;
 import edu.ukh.connect.repository.ClubRepository;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -145,6 +146,15 @@ public class ClubService {
     public Optional<Club> getActiveClubById(Long clubId) {
         return clubRepository.findById(clubId)
                 .filter(club -> !club.isArchived());
+    }
+
+    /** Returns display data for an active club, or empty for a missing, archived or invalid club ID. */
+    @Transactional(readOnly = true)
+    public Optional<ClubDetails> getActiveClubDetails(Long clubId) {
+        return getActiveClubById(clubId)
+                .map(club -> new ClubDetails(club.getClubId(), club.getName(), club.getCategory(),
+                        club.getDescription(), club.getMemberCount(),
+                        clubRepository.findLeaderDisplayNames(club.getClubId())));
     }
 
     public List<Club> getJoinedClubs(Long studentId) {

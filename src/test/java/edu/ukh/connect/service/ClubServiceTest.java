@@ -2,6 +2,7 @@ package edu.ukh.connect.service;
 
 import edu.ukh.connect.DatabaseTest;
 import edu.ukh.connect.model.Club;
+import edu.ukh.connect.model.ClubDetails;
 import edu.ukh.connect.model.Student;
 import edu.ukh.connect.repository.ClubRepository;
 import edu.ukh.connect.repository.UserRepository;
@@ -15,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Checks persisted membership counts and club-scoped edits for US-04 and US-05. */
+/** Checks club details, membership counts and club-scoped edits for US-03 through US-05. */
 class ClubServiceTest extends DatabaseTest {
     @Autowired private ClubService clubs;
     @Autowired private ClubRepository repository;
@@ -86,6 +87,37 @@ class ClubServiceTest extends DatabaseTest {
         assertThrows(SecurityException.class,
                 () -> clubs.updateClubDetails(otherId, leaderId, "New name", "New description"));
         assertDetails(otherId, "Movie", "Weekly screenings");
+    }
+
+    @Test
+    void activeClubDetailsShowAssignedLeaderNamesAndCountOrdinaryMembers() {
+        Club club = repository.findById(clubId).orElseThrow();
+        club.assignLeader(student("Second leader"));
+        repository.save(club);
+        assertTrue(clubs.joinClub(studentId, clubId).isSuccess());
+        clubs.updateClubDetails(clubId, leaderId, "Engineering Society", "Robotics workshops");
+
+        ClubDetails details = clubs.getActiveClubDetails(clubId).orElseThrow();
+
+        assertEquals(new ClubDetails(clubId, "Engineering Society", "Science", "Robotics workshops",
+                3, List.of("Second leader", "Test leader")), details);
+    }
+
+    @Test
+    void activeClubWithNoMembersOrLeadersHasEmptyDetailsCollections() {
+        Long emptyClubId = repository.save(new Club("Movie", "Arts", "Weekly screenings")).getClubId();
+
+        assertEquals(new ClubDetails(emptyClubId, "Movie", "Arts", "Weekly screenings", 0, List.of()),
+                clubs.getActiveClubDetails(emptyClubId).orElseThrow());
+    }
+
+    @Test
+    void detailsExcludeArchivedAndMissingClubs() {
+        assertTrue(repository.archiveById(clubId));
+
+        assertTrue(clubs.getActiveClubDetails(clubId).isEmpty());
+        assertTrue(clubs.getActiveClubDetails(Long.MAX_VALUE).isEmpty());
+        assertTrue(clubs.getActiveClubDetails(null).isEmpty());
     }
 
     private void assertDetails(Long id, String name, String description) {
