@@ -349,3 +349,76 @@ textarea {
         width: 100%;
     }
 }
+.badge-archived {
+    background-color: var(--error-bg);
+    color: var(--error-text);
+}
+
+.btn-sm {
+    padding: 0.35rem 0.7rem;
+    font-size: 0.85rem;
+}
+
+.leader-section {
+    margin: 0.65rem 0;
+}
+
+.chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.4rem;
+}
+
+.chip-form {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.admin-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    margin-top: 0.75rem;
+}
+
+.details-box {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.55rem 0.75rem;
+    background-color: var(--surface);
+}
+
+.details-box summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--navy);
+}
+
+.details-form {
+    margin-top: 0.75rem;
+}
+
+.table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+}
+
+.data-table th,
+.data-table td {
+    text-align: left;
+    padding: 0.6rem 0.7rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.data-table th {
+    background-color: #eef2f6;
+    color: var(--navy);
+}
