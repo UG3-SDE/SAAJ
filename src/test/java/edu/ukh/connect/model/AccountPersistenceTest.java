@@ -7,11 +7,13 @@ import edu.ukh.connect.repository.UserRepository;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Verifies credential mapping against the existing PostgreSQL account schema. */
@@ -56,6 +58,28 @@ class AccountPersistenceTest extends DatabaseTest {
         JsonNode profile = json.valueToTree(updated);
         assertFalse(profile.has("email"));
         assertFalse(profile.has("passwordHash"));
+    }
+
+    @Test
+    void emailLookupUsesTheCaseInsensitiveIdentity() {
+        Long id = createStudent();
+        String email = "Account-" + id + "@example.invalid";
+        storeTestCredentials(id, email);
+
+        assertEquals(id, users.findByEmail("  " + email + "  ").orElseThrow().getUserId());
+        assertTrue(users.findByEmail("unknown@example.invalid").isEmpty());
+
+        Long otherId = createStudent();
+        assertThrows(DuplicateKeyException.class,
+                () -> storeTestCredentials(otherId, User.normalizeEmail(email)));
+        assertFalse(users.findById(otherId).orElseThrow().hasStoredCredentials());
+    }
+
+    private void storeTestCredentials(Long id, String email) {
+        sql.update("""
+                update accounts set email = ?, password_hash = 'lookup-fixture-' || user_id
+                where user_id = ?
+                """, email, id);
     }
 
     private Long createStudent() {
