@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Access Denied &mdash; UKH Connect</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body>
+<div th:replace="~{fragments/layout :: header}"></div>
+
+<main class="container">
+    <section class="hero">
+        <h1>403 &mdash; Access Denied</h1>
+        <p class="muted">
+            Administrator privileges are required to view the governance and moderation dashboard.
+        </p>
+        <p class="muted" th:if="${currentUser != null}">
+            Signed in as: <strong th:text="${currentUser.displayName}">Demo Student</strong>
+        </p>
+        <div class="action-row">
+            <a class="btn btn-primary" th:href="@{/}">Return Home</a>
+            <a class="btn btn-secondary" th:href="@{/clubs}">Browse Clubs</a>
+        </div>
+    </section>
+
+    <section class="panel" th:if="${!#lists.isEmpty(accounts)}" aria-label="Switch demo account">
+        <h2>Demo Account Switcher</h2>
+        <form class="inline-form" th:action="@{/admin/session}" method="post">
+            <label for="userId"><strong>Switch account:</strong></label>
+            <select id="userId" name="userId">
+                <option th:each="account : ${accounts}"
+                        th:value="${account.userId}"
+                        th:selected="${currentUser != null and currentUser.userId == account.userId}"
+                        th:text="${account.displayName + ' (#' + account.userId + ')'}">
+                    Demo Account
+                </option>
+            </select>
+            <button type="submit" class="btn btn-secondary">Switch Account</button>
+        </form>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>
