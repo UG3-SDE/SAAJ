@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${club.name + ' &mdash; UKH Connect'}">Club Details &mdash; UKH Connect</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body>
+<div th:replace="~{fragments/layout :: header}"></div>
+
+<main class="container">
+    <p class="breadcrumb">
+        <a th:href="@{/clubs}">&larr; Back to Club Directory</a>
+    </p>
+
+    <div th:if="${successMessage}" class="alert alert-success" role="status" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-error" role="alert" th:text="${errorMessage}"></div>
+
+    <section class="panel" th:if="${!#lists.isEmpty(students)}" aria-label="Active demo student">
+        <form class="inline-form" th:action="@{/clubs/session}" method="post">
+            <input type="hidden" name="redirectTo" th:value="@{/clubs/{id}(id=${club.clubId})}">
+            <label for="studentId"><strong>Viewing as student:</strong></label>
+            <select id="studentId" name="studentId">
+                <option th:each="student : ${students}"
+                        th:value="${student.userId}"
+                        th:selected="${currentStudent != null and currentStudent.userId == student.userId}"
+                        th:text="${student.displayName + ' (' + student.department + ', Year ' + student.yearOfStudy + ')'}">
+                    Demo Student
+                </option>
+            </select>
+            <button type="submit" class="btn btn-secondary">Switch Student</button>
+        </form>
+    </section>
+
+    <section class="hero">
+        <div class="badge-row">
+            <span class="badge" th:text="${club.category}">Category</span>
+            <span class="badge badge-leader" th:if="${isLeader}">Club Leader</span>
+            <span class="badge badge-joined" th:if="${isMember and !isLeader}">Member</span>
+        </div>
+        <h1 th:text="${club.name}">Club Name</h1>
+        <p th:text="${club.description}">Club description</p>
+        <p class="muted">
+            Active members: <strong th:text="${club.memberCount}">0</strong>
+        </p>
+
+        <div class="action-row" th:if="${currentStudent != null}">
+            <form th:if="${!isMember}" th:action="@{/clubs/{id}/join(id=${club.clubId})}" method="post">
+                <button type="submit" class="btn btn-primary">Join Club</button>
+            </form>
+            <form th:if="${isMember}" th:action="@{/clubs/{id}/leave(id=${club.clubId})}" method="post">
+                <button type="submit" class="btn btn-danger">Leave Club</button>
+            </form>
+        </div>
+    </section>
+
+    <section class="panel" th:if="${isLeader}" aria-label="Leader club settings">
+        <h2>Edit Club Details (Leader)</h2>
+        <p class="muted">
+            As an assigned leader of this club, you can update its name and description.
+        </p>
+        <form class="stack-form" th:action="@{/clubs/{id}/edit(id=${club.clubId})}" method="post">
+            <div class="field">
+                <label for="clubName">Club Name</label>
+                <input id="clubName" type="text" name="name" maxlength="100" required
+                       th:value="${club.name}">
+            </div>
+            <div class="field">
+                <label for="clubDescription">Description</label>
+                <textarea id="clubDescription" name="description" rows="4" maxlength="500" required
+                          th:text="${club.description}"></textarea>
+            </div>
+            <div class="action-row">
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="panel" aria-label="Club announcements">
+        <h2>Club Announcements</h2>
+        <p class="muted" th:if="${!isMember}">
+            Join this club to view member announcements.
+        </p>
+        <p class="muted" th:if="${isMember and #lists.isEmpty(announcements)}">
+            No announcements have been published for this club yet.
+        </p>
+        <div class="stack-list" th:if="${isMember and !#lists.isEmpty(announcements)}">
+            <article class="list-item" th:each="announcement : ${announcements}">
+                <h3 th:text="${announcement.title}">Announcement Title</h3>
+                <p th:text="${announcement.body}">Announcement body</p>
+                <p class="muted">
+                    Posted:
+                    <span th:text="${#temporals.format(announcement.createdAt, 'yyyy-MM-dd HH:mm')}">2026-12-09 18:00</span>
+                    (Asia/Baghdad)
+                </p>
+            </article>
+        </div>
+    </section>
+
+    <section class="panel" aria-label="Upcoming linked study groups">
+        <h2>Upcoming Club Study Groups</h2>
+        <p class="muted" th:if="${#lists.isEmpty(linkedGroups)}">
+            No upcoming study groups are currently linked to this club.
+        </p>
+        <div class="stack-list" th:if="${!#lists.isEmpty(linkedGroups)}">
+            <article class="list-item" th:each="group : ${linkedGroups}">
+                <h3 th:text="${group.courseTopic}">Course Topic</h3>
+                <p class="muted">
+                    Venue: <strong th:text="${group.venue}">Venue</strong>
+                    &bull;
+                    Time: <strong th:text="${#temporals.format(group.meetingDateTime, 'yyyy-MM-dd HH:mm')}">Time</strong>
+                    (Asia/Baghdad)
+                    &bull;
+                    Capacity: <strong th:text="${group.maxCapacity}">4</strong>
+                </p>
+            </article>
+        </div>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>
