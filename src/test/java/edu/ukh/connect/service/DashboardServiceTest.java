@@ -5,9 +5,12 @@ import edu.ukh.connect.model.Announcement;
 import edu.ukh.connect.model.Club;
 import edu.ukh.connect.model.DashboardClubFeed;
 import edu.ukh.connect.model.DashboardClubFeed.JoinedClub;
+import edu.ukh.connect.model.DashboardDetails;
+import edu.ukh.connect.model.GroupSummary;
 import edu.ukh.connect.model.Student;
 import edu.ukh.connect.repository.ClubRepository;
 import edu.ukh.connect.repository.UserRepository;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,13 +19,14 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Verifies the dashboard's club membership and announcement visibility rules. */
+/** Verifies the dashboard's club feed and upcoming study group visibility. */
 class DashboardServiceTest extends DatabaseTest {
     @Autowired private DashboardService dashboard;
     @Autowired private ClubService clubs;
     @Autowired private ClubRepository clubRepository;
     @Autowired private AnnouncementService announcements;
     @Autowired private AdminService admins;
+    @Autowired private GroupService groups;
     @Autowired private UserRepository users;
     @Autowired private JdbcTemplate sql;
 
@@ -74,6 +78,42 @@ class DashboardServiceTest extends DatabaseTest {
         assertEquals(emptyFeed, dashboard.getClubFeed(Long.MAX_VALUE));
         assertEquals(emptyFeed, dashboard.getClubFeed(null));
         assertEquals(emptyFeed, dashboard.getClubFeed(0L));
+    }
+
+    @Test
+    void dashboardCombinesTheClubFeedWithOnlyTheStudentsUpcomingGroups() {
+        Long requesterId = student("Test requester");
+        Long otherId = student("Test organizer");
+        Long clubId = club("Test club", otherId);
+        assertTrue(clubs.joinClub(requesterId, clubId).isSuccess());
+        Long announcementId = publish(clubId, otherId, "Club update");
+
+        LocalDateTime meeting = LocalDateTime.now(AdminService.BAGHDAD_ZONE).plusDays(1).withNano(0);
+        Long joinedId = groups.createGroup("Robotics", meeting.plusHours(1), "Library", 3, otherId, null).getId();
+        assertTrue(groups.joinGroup(joinedId, requesterId));
+        Long organizedId = groups.createGroup("Math", meeting, "Lab", 2, requesterId, null).getId();
+        groups.createGroup("Other session", meeting, "Hall", 3, otherId, null);
+        Long cancelledId = groups.createGroup("Cancelled", meeting, "Hall", 3, requesterId, null).getId();
+        assertTrue(groups.cancelGroup(cancelledId, requesterId));
+
+        DashboardDetails details = dashboard.getDashboard(requesterId);
+
+        assertEquals(List.of(new JoinedClub(clubId, "Test club")), details.clubFeed().joinedClubs());
+        assertEquals(List.of(announcementId),
+                details.clubFeed().announcements().stream().map(Announcement::getAnnouncementId).toList());
+        assertEquals(List.of(
+                new GroupSummary(organizedId, "Math", meeting, "Lab", "Test requester", 1, 2),
+                new GroupSummary(joinedId, "Robotics", meeting.plusHours(1), "Library", "Test organizer", 2, 3)),
+                details.upcomingGroups());
+    }
+
+    @Test
+    void dashboardReturnsEmptySectionsForAStudentWithoutActivityOrAnAbsentRequester() {
+        Long studentId = student("Test student");
+        DashboardDetails empty = new DashboardDetails(new DashboardClubFeed(List.of(), List.of()), List.of());
+
+        assertEquals(empty, dashboard.getDashboard(studentId));
+        assertEquals(empty, dashboard.getDashboard(null));
     }
 
     private Long student(String name) {

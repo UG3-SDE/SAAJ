@@ -3,21 +3,33 @@ package edu.ukh.connect.service;
 import edu.ukh.connect.model.Announcement;
 import edu.ukh.connect.model.DashboardClubFeed;
 import edu.ukh.connect.model.DashboardClubFeed.JoinedClub;
+import edu.ukh.connect.model.DashboardDetails;
 import java.util.Comparator;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Reads member-visible club activity for the student dashboard (US-06, US-12). */
+/** Reads club activity and upcoming study groups for the student dashboard (US-06, US-12). */
 @Service
 public class DashboardService {
     private final ClubService clubs;
     private final AnnouncementService announcements;
+    private final GroupService groups;
 
-    /** Creates the dashboard service with the existing club and announcement reads. */
-    public DashboardService(ClubService clubs, AnnouncementService announcements) {
+    /** Creates the dashboard service with the existing club, announcement and group reads. */
+    public DashboardService(ClubService clubs, AnnouncementService announcements, GroupService groups) {
         this.clubs = clubs;
         this.announcements = announcements;
+        this.groups = groups;
+    }
+
+    /**
+     * Returns the signed-in student's club feed and upcoming joined or organized study groups.
+     * The caller supplies the signed-in student's ID. An absent or invalid ID yields empty sections.
+     */
+    @Transactional(readOnly = true)
+    public DashboardDetails getDashboard(Long requesterId) {
+        return new DashboardDetails(getClubFeed(requesterId), groups.getUpcomingStudentGroups(requesterId));
     }
 
     /**
