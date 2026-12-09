@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>UKH Connect — Campus Clubs &amp; Study Groups</title>
+    <title>UKH Connect &mdash; Campus Clubs &amp; Study Groups</title>
     <link rel="stylesheet" th:href="@{/css/styles.css}">
 </head>
 <body>
@@ -16,6 +16,9 @@
             Discover active University of Kurdistan Hewl&ecirc;r student clubs and course-based study groups
             scheduled in Asia/Baghdad time.
         </p>
+        <div class="action-row">
+            <a class="btn btn-primary" th:href="@{/clubs}">Browse Club Directory</a>
+        </div>
     </section>
 
     <section class="stats-grid" aria-label="Platform summary">
@@ -34,7 +37,9 @@
         <div class="card-grid">
             <article class="card" th:each="club : ${activeClubs}">
                 <span class="badge" th:text="${club.category}">Category</span>
-                <h3 th:text="${club.name}">Club Name</h3>
+                <h3>
+                    <a class="card-link" th:href="@{/clubs/{id}(id=${club.clubId})}" th:text="${club.name}">Club Name</a>
+                </h3>
                 <p class="muted" th:text="${club.description}">Club description</p>
                 <p class="muted">
                     Members: <strong th:text="${club.memberCount}">0</strong>

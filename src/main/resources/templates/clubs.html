@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Club Directory &mdash; UKH Connect</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body>
+<div th:replace="~{fragments/layout :: header}"></div>
+
+<main class="container">
+    <section class="hero">
+        <h1>Campus Club Directory</h1>
+        <p class="muted">
+            Browse, search, and filter active UKH student clubs by category.
+        </p>
+    </section>
+
+    <div th:if="${successMessage}" class="alert alert-success" role="status" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-error" role="alert" th:text="${errorMessage}"></div>
+
+    <section class="panel" th:if="${!#lists.isEmpty(students)}" aria-label="Active demo student">
+        <form class="inline-form" th:action="@{/clubs/session}" method="post">
+            <input type="hidden" name="redirectTo" value="/clubs">
+            <label for="studentId"><strong>Viewing as student:</strong></label>
+            <select id="studentId" name="studentId">
+                <option th:each="student : ${students}"
+                        th:value="${student.userId}"
+                        th:selected="${currentStudent != null and currentStudent.userId == student.userId}"
+                        th:text="${student.displayName + ' (' + student.department + ', Year ' + student.yearOfStudy + ')'}">
+                    Demo Student
+                </option>
+            </select>
+            <button type="submit" class="btn btn-secondary">Switch Student</button>
+        </form>
+    </section>
+
+    <section class="panel" aria-label="Search and filter clubs">
+        <form class="filter-form" th:action="@{/clubs}" method="get">
+            <div class="field">
+                <label for="keyword">Club name</label>
+                <input id="keyword" type="search" name="keyword" th:value="${keyword}"
+                       placeholder="Search by club name...">
+            </div>
+            <div class="field">
+                <label for="category">Category</label>
+                <select id="category" name="category">
+                    <option value="">All Categories</option>
+                    <option th:each="cat : ${categories}"
+                            th:value="${cat}"
+                            th:selected="${selectedCategory == cat}"
+                            th:text="${cat}">
+                        Category
+                    </option>
+                </select>
+            </div>
+            <div class="action-row">
+                <button type="submit" class="btn btn-primary">Search</button>
+                <a th:if="${hasFilters}" class="btn btn-secondary" th:href="@{/clubs}">Reset Filters</a>
+            </div>
+        </form>
+    </section>
+
+    <section th:if="${#lists.isEmpty(clubs)}" class="empty-state" aria-label="No clubs found">
+        <h2>No matching clubs found</h2>
+        <p class="muted">
+            No active campus clubs matched your search or category filter.
+        </p>
+        <a class="btn btn-primary" th:href="@{/clubs}">Reset Filters</a>
+    </section>
+
+    <section th:if="${!#lists.isEmpty(clubs)}" aria-label="Matching active clubs">
+        <div class="card-grid">
+            <article class="card club-card" th:each="club : ${clubs}">
+                <div class="badge-row">
+                    <span class="badge" th:text="${club.category}">Category</span>
+                    <span class="badge badge-joined" th:if="${joinedClubIds.contains(club.clubId)}">Joined</span>
+                </div>
+                <h3>
+                    <a class="card-link" th:href="@{/clubs/{id}(id=${club.clubId})}" th:text="${club.name}">Club Name</a>
+                </h3>
+                <p class="muted" th:text="${club.description}">Club description</p>
+                <div class="card-footer">
+                    <span class="muted">Members: <strong th:text="${club.memberCount}">0</strong></span>
+                    <a class="btn btn-secondary" th:href="@{/clubs/{id}(id=${club.clubId})}">View Club</a>
+                </div>
+            </article>
+        </div>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>
