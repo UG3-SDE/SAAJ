@@ -106,6 +106,29 @@ class AdminServiceTest extends DatabaseTest {
     }
 
     @Test
+    void deletingAnnouncementAtDatabaseBoundaryRetainsModerationHistory() {
+        Club club = adminService.createClub(adminId, "Demo", "Science", "Test club");
+        Long id = announcements.saveAndFlush(new Announcement(
+                club.getClubId(), "Off-topic", "Synthetic content")).getAnnouncementId();
+        assertTrue(adminService.hideAnnouncement(adminId, id, "Violates campus policy"));
+        LocalDateTime recordedAt = adminService.getModerationLog(adminId).getFirst().getTimestamp();
+
+        assertEquals(1, sql.update("delete from announcements where announcement_id = ?", id));
+        assertFalse(adminService.isAnnouncementHidden(id));
+        assertFalse(adminService.getHiddenAnnouncementIds().contains(id));
+
+        List<AdminService.ModerationRecord> audit = adminService.getModerationLog(adminId);
+        assertEquals(ONE_RECORD, audit.size());
+        AdminService.ModerationRecord record = audit.getFirst();
+        assertEquals(AdminService.ModerationAction.HIDE_ANNOUNCEMENT, record.getAction());
+        assertEquals(id, record.getTargetId());
+        assertEquals(adminId, record.getAdminId());
+        assertEquals("Violates campus policy", record.getReason());
+        assertEquals(recordedAt, record.getTimestamp());
+        assertThrows(SecurityException.class, () -> adminService.getModerationLog(studentId));
+    }
+
+    @Test
     void adminCancelsAndArchivesStudyGroup() {
 
         Club club = adminService.createClub(adminId, "CS Club", "Technology", "Coding sessions");
@@ -135,6 +158,8 @@ class AdminServiceTest extends DatabaseTest {
                 group.getStatus(ONE_PARTICIPANT, LocalDateTime.now(AdminService.BAGHDAD_ZONE)));
         assertThrows(IllegalStateException.class, () ->
                 adminService.cancelStudyGroup(adminId, group.getId(), "Cannot cancel archived"));
-        assertEquals(TWO_RECORDS, adminService.getModerationLog(adminId).size());
+        List<AdminService.ModerationRecord> audit = adminService.getModerationLog(adminId);
+        assertEquals(TWO_RECORDS, audit.size());
+        assertTrue(audit.stream().allMatch(record -> group.getId().equals(record.getTargetId())));
     }
 }
