@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Stores moderation history and resolves administrator assignments. */
 @Repository
@@ -20,6 +22,14 @@ public class ModerationRepository {
     /** Tests the server-side administrator assignment. */
     public boolean isAdmin(Long id) {
         return sql.queryForObject("select exists(select 1 from administrators where user_id = ?)", Boolean.class, id);
+    }
+
+    /** Checks that the announcement exists and prevents deletion until the caller's transaction ends. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean lockAnnouncementForModeration(Long announcementId) {
+        return sql.queryForObject("""
+                select exists(select 1 from announcements where announcement_id = ? for key share)
+                """, Boolean.class, announcementId);
     }
 
     /** Records a hide exactly once. The unique audit row also controls visibility. */
