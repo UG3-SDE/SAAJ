@@ -11,7 +11,7 @@ import edu.ukh.connect.repository.UserRepository;
 import edu.ukh.connect.service.AdminService;
 import edu.ukh.connect.service.ClubService;
 import edu.ukh.connect.service.GroupService;
-import jakarta.servlet.http.HttpSession;
+import java.security.Principal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -42,8 +42,6 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @Controller
 @RequestMapping("/admin")
 public class AdminController {
-
-    public static final String SESSION_USER_ID = "currentAdminUserId";
 
     private final AdminService adminService;
     private final ClubService clubService;
@@ -104,15 +102,13 @@ public class AdminController {
         this.userRepository = Objects.requireNonNull(userRepository, "UserRepository cannot be null.");
     }
 
-    /** Renders the administrator dashboard; rejects non-admin callers with HTTP 403. */
+    /** Renders the administrator dashboard; rejects anonymous and non-admin callers with HTTP 403. */
     @GetMapping
-    public String dashboard(HttpSession session, Model model) {
-        List<User> accounts = findAllAccounts();
-        User currentUser = resolveDashboardUser(session, accounts)
-                .filter(user -> adminService.isAdmin(user.getUserId()))
-                .orElseThrow(() -> new SecurityException("Administrator privileges are required."));
-
+    public String dashboard(Principal principal, Model model) {
+        User currentUser = requireAuthenticatedAdminUser(principal);
         Long adminId = currentUser.getUserId();
+
+        List<User> accounts = findAllAccounts();
         List<Student> students = accounts.stream()
                 .filter(Student.class::isInstance)
                 .map(Student.class::cast)
@@ -122,7 +118,6 @@ public class AdminController {
         int activeClubCount = (int) clubs.stream().filter(club -> !club.isArchived()).count();
         int hiddenCount = (int) announcements.stream().filter(AdminAnnouncementView::hidden).count();
 
-        model.addAttribute("accounts", accounts);
         model.addAttribute("currentUser", currentUser);
         model.addAttribute("students", students);
         model.addAttribute("categories", ClubController.CATEGORIES);
@@ -137,24 +132,15 @@ public class AdminController {
         return "admin-dashboard";
     }
 
-    /** Switches the active demo account in the HTTP session until login is integrated. */
-    @PostMapping("/session")
-    public String switchDemoAccount(@RequestParam Long userId, HttpSession session) {
-        if (userId != null && userId >= Club.MIN_ID && userRepository.findById(userId).isPresent()) {
-            session.setAttribute(SESSION_USER_ID, userId);
-        }
-        return "redirect:/admin";
-    }
-
-    /** Creates a new active club (US-13 AC1); rejects non-admins with HTTP 403. */
+    /** Creates a new active club (US-13 AC1); rejects anonymous or non-admin callers with HTTP 403. */
     @PostMapping("/clubs")
     public String createClub(
             @RequestParam String name,
             @RequestParam String category,
             @RequestParam String description,
-            HttpSession session,
+            Principal principal,
             RedirectAttributes redirectAttributes) {
-        Long adminId = requireSessionAdmin(session);
+        Long adminId = requireAuthenticatedAdminId(principal);
         try {
             Club created = adminService.createClub(adminId, name, category, description);
             redirectAttributes.addFlashAttribute(
@@ -172,9 +158,9 @@ public class AdminController {
             @RequestParam String name,
             @RequestParam String category,
             @RequestParam String description,
-            HttpSession session,
+            Principal principal,
             RedirectAttributes redirectAttributes) {
-        Long adminId = requireSessionAdmin(session);
+        Long adminId = requireAuthenticatedAdminId(principal);
         try {
             Club updated = adminService.editClub(adminId, clubId, name, category, description);
             redirectAttributes.addFlashAttribute(
@@ -189,9 +175,9 @@ public class AdminController {
     @PostMapping("/clubs/{clubId}/archive")
     public String archiveClub(
             @PathVariable Long clubId,
-            HttpSession session,
+            Principal principal,
             RedirectAttributes redirectAttributes) {
-        Long adminId = requireSessionAdmin(session);
+        Long adminId = requireAuthenticatedAdminId(principal);
         try {
             boolean archived = adminService.archiveClub(adminId, clubId);
             String key = archived ? "successMessage" : "errorMessage";
@@ -208,9 +194,9 @@ public class AdminController {
     public String assignLeader(
             @PathVariable Long clubId,
             @RequestParam Long studentId,
-            HttpSession session,
+            Principal principal,
             RedirectAttributes redirectAttributes) {
-        Long adminId = requireSessionAdmin(session);
+        Long adminId = requireAuthenticatedAdminId(principal);
         try {
             boolean assigned = adminService.assignClubLeader(adminId, clubId, studentId);
             String key = assigned ? "successMessage" : "errorMessage";
@@ -229,9 +215,9 @@ public class AdminController {
     public String removeLeader(
             @PathVariable Long clubId,
             @RequestParam Long studentId,
-            HttpSession session,
+            Principal principal,
             RedirectAttributes redirectAttributes) {
-        Long adminId = requireSessionAdmin(session);
+        Long adminId = requireAuthenticatedAdminId(principal);
         try {
             boolean removed = adminService.removeClubLeader(adminId, clubId, studentId);
             String key = removed ? "successMessage" : "errorMessage";
@@ -250,9 +236,9 @@ public class AdminController {
     public String hideAnnouncement(
             @PathVariable Long announcementId,
             @RequestParam String reason,
-            HttpSession session,
+            Principal principal,
             RedirectAttributes redirectAttributes) {
-        Long adminId = requireSessionAdmin(session);
+        Long adminId = requireAuthenticatedAdminId(principal);
         if (announcementRepository.findById(announcementId).isEmpty()) {
             throw new NoSuchElementException("Announcement not found.");
         }
@@ -272,9 +258,9 @@ public class AdminController {
     public String cancelStudyGroup(
             @PathVariable Long groupId,
             @RequestParam String reason,
-            HttpSession session,
+            Principal principal,
             RedirectAttributes redirectAttributes) {
-        Long adminId = requireSessionAdmin(session);
+        Long adminId = requireAuthenticatedAdminId(principal);
         try {
             boolean cancelled = adminService.cancelStudyGroup(adminId, groupId, reason);
             String key = cancelled ? "successMessage" : "errorMessage";
@@ -291,9 +277,9 @@ public class AdminController {
     public String archiveStudyGroup(
             @PathVariable Long groupId,
             @RequestParam String reason,
-            HttpSession session,
+            Principal principal,
             RedirectAttributes redirectAttributes) {
-        Long adminId = requireSessionAdmin(session);
+        Long adminId = requireAuthenticatedAdminId(principal);
         try {
             boolean archived = adminService.archiveStudyGroup(adminId, groupId, reason);
             String key = archived ? "successMessage" : "errorMessage";
@@ -305,16 +291,11 @@ public class AdminController {
         return "redirect:/admin";
     }
 
-    /** Returns HTTP 403 and the access-denied page for unauthorized admin requests. */
+    /** Returns HTTP 403 and the access-denied page for anonymous or non-admin requests. */
     @ExceptionHandler(SecurityException.class)
     @ResponseStatus(HttpStatus.FORBIDDEN)
-    public String handleForbidden(HttpSession session, Model model) {
-        List<User> accounts = findAllAccounts();
-        Object storedId = session.getAttribute(SESSION_USER_ID);
-        User currentUser = storedId instanceof Long id
-                ? userRepository.findById(id).orElse(null)
-                : null;
-        model.addAttribute("accounts", accounts);
+    public String handleForbidden(Principal principal, Model model) {
+        User currentUser = resolveAuthenticatedUser(principal).orElse(null);
         model.addAttribute("currentUser", currentUser);
         return "admin-forbidden";
     }
@@ -325,26 +306,35 @@ public class AdminController {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ex.getMessage());
     }
 
-    private Long requireSessionAdmin(HttpSession session) {
-        Object storedId = session.getAttribute(SESSION_USER_ID);
-        if (!(storedId instanceof Long userId) || !adminService.isAdmin(userId)) {
-            throw new SecurityException("Administrator privileges are required for this action.");
-        }
-        return userId;
+    private Long requireAuthenticatedAdminId(Principal principal) {
+        return requireAuthenticatedAdminUser(principal).getUserId();
     }
 
-    private Optional<User> resolveDashboardUser(HttpSession session, List<User> accounts) {
-        Object storedId = session.getAttribute(SESSION_USER_ID);
-        if (storedId instanceof Long userId) {
-            return userRepository.findById(userId);
+    private User requireAuthenticatedAdminUser(Principal principal) {
+        return resolveAuthenticatedUser(principal)
+                .filter(user -> adminService.isAdmin(user.getUserId()))
+                .orElseThrow(() -> new SecurityException(
+                        "Administrator privileges are required for this action."));
+    }
+
+    private Optional<User> resolveAuthenticatedUser(Principal principal) {
+        if (principal == null || principal.getName() == null || principal.getName().isBlank()) {
+            return Optional.empty();
         }
-        for (User account : accounts) {
-            if (adminService.isAdmin(account.getUserId())) {
-                session.setAttribute(SESSION_USER_ID, account.getUserId());
-                return Optional.of(account);
+        String principalName = principal.getName().trim();
+        if (principalName.chars().allMatch(Character::isDigit)) {
+            try {
+                long userId = Long.parseLong(principalName);
+                return userId >= Club.MIN_ID ? userRepository.findById(userId) : Optional.empty();
+            } catch (NumberFormatException ex) {
+                return Optional.empty();
             }
         }
-        return Optional.empty();
+        try {
+            return userRepository.findByEmail(principalName);
+        } catch (IllegalArgumentException ex) {
+            return Optional.empty();
+        }
     }
 
     private List<User> findAllAccounts() {

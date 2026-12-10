@@ -11,12 +11,14 @@ import edu.ukh.connect.repository.UserRepository;
 import edu.ukh.connect.service.AdminService;
 import edu.ukh.connect.service.ClubService;
 import edu.ukh.connect.service.GroupService;
+import java.security.Principal;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
@@ -57,34 +59,123 @@ class AdminControllerTest extends DatabaseTest {
         return id;
     }
 
+    private Principal principalFor(Long userId) {
+        return () -> String.valueOf(userId);
+    }
+
     @Test
-    void nonAdminAndAnonymousRequestsAreRejectedWithForbidden() throws Exception {
+    void anonymousDashboardAndMutationRequestsAreRejectedWithoutCreatingAdminSession() throws Exception {
+        MockHttpSession freshSession = new MockHttpSession();
+
+        mockMvc.perform(get("/admin").session(freshSession))
+                .andExpect(status().isForbidden())
+                .andExpect(content().string(containsString("Access Denied")));
+        assertFalse(freshSession.getAttributeNames().hasMoreElements());
+
+        mockMvc.perform(get("/admin").session(freshSession))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/admin/clubs")
+                        .session(freshSession)
+                        .param("name", "Anonymous Club").param("category", "Sports")
+                        .param("description", "Unauthenticated attempt"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/admin/announcements/1/hide")
+                        .session(freshSession)
+                        .param("reason", "Anonymous hide"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/admin/groups/1/cancel")
+                        .session(freshSession)
+                        .param("reason", "Anonymous cancel"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void identitySwitchingAndBrowserSuppliedAccountIdsCannotGrantAdminAccess() throws Exception {
+        Long adminId = createAdmin("Protected Admin");
+        Long studentId = createStudent("Standard Student");
+
+        MockHttpSession anonymousSession = new MockHttpSession();
+        mockMvc.perform(post("/admin/session")
+                        .session(anonymousSession)
+                        .param("userId", String.valueOf(adminId)))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/admin").session(anonymousSession))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/admin")
+                        .session(anonymousSession)
+                        .param("userId", String.valueOf(adminId)))
+                .andExpect(status().isForbidden());
+
+        MockHttpSession studentSession = new MockHttpSession();
+        mockMvc.perform(post("/admin/session")
+                        .session(studentSession)
+                        .principal(principalFor(studentId))
+                        .param("userId", String.valueOf(adminId)))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/admin")
+                        .session(studentSession)
+                        .principal(principalFor(studentId))
+                        .param("userId", String.valueOf(adminId)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/admin/clubs")
+                        .session(studentSession)
+                        .principal(principalFor(studentId))
+                        .param("userId", String.valueOf(adminId))
+                        .param("name", "Spoofed Club").param("category", "Sports")
+                        .param("description", "Attempted privilege escalation"))
+                .andExpect(status().isForbidden());
+
+        MockHttpSession forgedSession = new MockHttpSession();
+        forgedSession.setAttribute("currentAdminUserId", adminId);
+        mockMvc.perform(get("/admin").session(forgedSession))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/admin/clubs")
+                        .session(forgedSession)
+                        .param("name", "Forged Session Club").param("category", "Sports")
+                        .param("description", "Unauthenticated session attribute"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void nonAdminPrincipalIsRejectedFromDashboardAndModerationEndpoints() throws Exception {
         Long studentId = createStudent("Regular Student");
 
-        mockMvc.perform(get("/admin").sessionAttr(AdminController.SESSION_USER_ID, studentId))
+        mockMvc.perform(get("/admin").principal(principalFor(studentId)))
                 .andExpect(status().isForbidden())
                 .andExpect(content().string(containsString("Access Denied")));
 
         mockMvc.perform(post("/admin/clubs")
-                        .param("name", "No Session Club").param("category", "Sports")
-                        .param("description", "Unauthenticated attempt"))
-                .andExpect(status().isForbidden());
-
-        mockMvc.perform(post("/admin/clubs")
-                        .sessionAttr(AdminController.SESSION_USER_ID, studentId)
+                        .principal(principalFor(studentId))
                         .param("name", "Student Club").param("category", "Sports")
                         .param("description", "Non-admin attempt"))
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(post("/admin/announcements/1/hide")
-                        .sessionAttr(AdminController.SESSION_USER_ID, studentId)
+                        .principal(principalFor(studentId))
                         .param("reason", "Unauthorized hide"))
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(post("/admin/groups/1/cancel")
-                        .sessionAttr(AdminController.SESSION_USER_ID, studentId)
+                        .principal(principalFor(studentId))
                         .param("reason", "Unauthorized cancel"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void adminPrincipalResolvedByEmailCanAccessDashboard() throws Exception {
+        Long adminId = createAdmin("Email Principal Admin");
+        String adminEmail = "admin.principal@ukh.edu.krd";
+        sql.update(
+                "update accounts set email = ?, password_hash = ? where user_id = ?",
+                adminEmail, "$2a$10$syntheticHashForAdminPrincipalTest000000000", adminId);
+
+        mockMvc.perform(get("/admin").principal(() -> adminEmail))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Administrator Dashboard")))
+                .andExpect(content().string(containsString("Email Principal Admin")));
     }
 
     @Test
@@ -93,7 +184,7 @@ class AdminControllerTest extends DatabaseTest {
         Long studentId = createStudent("Future Leader");
 
         mockMvc.perform(post("/admin/clubs")
-                        .sessionAttr(AdminController.SESSION_USER_ID, adminId)
+                        .principal(principalFor(adminId))
                         .param("name", "UKH Debate Club").param("category", "Medical")
                         .param("description", "Structured campus debates"))
                 .andExpect(status().is3xxRedirection())
@@ -104,7 +195,7 @@ class AdminControllerTest extends DatabaseTest {
                 .stream().findFirst().orElseThrow().getClubId();
 
         mockMvc.perform(post("/admin/clubs/" + clubId + "/edit")
-                        .sessionAttr(AdminController.SESSION_USER_ID, adminId)
+                        .principal(principalFor(adminId))
                         .param("name", "").param("category", "Engineering")
                         .param("description", "Blank name should fail"))
                 .andExpect(status().is3xxRedirection())
@@ -112,7 +203,7 @@ class AdminControllerTest extends DatabaseTest {
         assertEquals("UKH Debate Club", clubService.getClubById(clubId).orElseThrow().getName());
 
         mockMvc.perform(post("/admin/clubs/" + clubId + "/edit")
-                        .sessionAttr(AdminController.SESSION_USER_ID, adminId)
+                        .principal(principalFor(adminId))
                         .param("name", "UKH Debate Society").param("category", "Engineering")
                         .param("description", "Weekly formal campus debates"))
                 .andExpect(status().is3xxRedirection())
@@ -120,21 +211,21 @@ class AdminControllerTest extends DatabaseTest {
         assertEquals("UKH Debate Society", clubService.getClubById(clubId).orElseThrow().getName());
 
         mockMvc.perform(post("/admin/clubs/" + clubId + "/leaders")
-                        .sessionAttr(AdminController.SESSION_USER_ID, adminId)
+                        .principal(principalFor(adminId))
                         .param("studentId", String.valueOf(studentId)))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attributeExists("successMessage"));
         assertTrue(clubService.isLeader(studentId, clubId));
 
         mockMvc.perform(post("/admin/clubs/" + clubId + "/leaders/remove")
-                        .sessionAttr(AdminController.SESSION_USER_ID, adminId)
+                        .principal(principalFor(adminId))
                         .param("studentId", String.valueOf(studentId)))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attributeExists("successMessage"));
         assertFalse(clubService.isLeader(studentId, clubId));
 
         mockMvc.perform(post("/admin/clubs/" + clubId + "/archive")
-                        .sessionAttr(AdminController.SESSION_USER_ID, adminId))
+                        .principal(principalFor(adminId)))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attributeExists("successMessage"));
         assertTrue(clubService.getActiveClubById(clubId).isEmpty());
@@ -157,14 +248,14 @@ class AdminControllerTest extends DatabaseTest {
                 "Room 305", GROUP_CAPACITY, organizerId, club.getClubId());
 
         mockMvc.perform(post("/admin/announcements/" + announcement.getAnnouncementId() + "/hide")
-                        .sessionAttr(AdminController.SESSION_USER_ID, adminId)
+                        .principal(principalFor(adminId))
                         .param("reason", "Violates campus posting policy"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attributeExists("successMessage"));
         assertTrue(adminService.isAnnouncementHidden(announcement.getAnnouncementId()));
 
         mockMvc.perform(post("/admin/groups/" + group.getId() + "/cancel")
-                        .sessionAttr(AdminController.SESSION_USER_ID, adminId)
+                        .principal(principalFor(adminId))
                         .param("reason", "Inappropriate study listing"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attributeExists("successMessage"));
@@ -173,14 +264,14 @@ class AdminControllerTest extends DatabaseTest {
         assertTrue(groupService.searchGroups("SE301 Moderation Test Group").isEmpty());
 
         mockMvc.perform(post("/admin/groups/" + group.getId() + "/archive")
-                        .sessionAttr(AdminController.SESSION_USER_ID, adminId)
+                        .principal(principalFor(adminId))
                         .param("reason", "Archive moderated group"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attributeExists("successMessage"));
         assertEquals(Group.GroupStatus.ARCHIVED, groupService.getGroupById(group.getId()).orElseThrow()
                 .getStatus(ONE_PARTICIPANT, LocalDateTime.now(AdminService.BAGHDAD_ZONE)));
 
-        mockMvc.perform(get("/admin").sessionAttr(AdminController.SESSION_USER_ID, adminId))
+        mockMvc.perform(get("/admin").principal(principalFor(adminId)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Administrator Dashboard")))
                 .andExpect(content().string(containsString("Asia/Baghdad")))

@@ -13,22 +13,13 @@
     <section class="hero">
         <h1>Administrator Dashboard</h1>
         <p class="muted">Manage campus clubs, club leaders, and direct content moderation (Asia/Baghdad time).</p>
+        <p class="muted" th:if="${currentUser != null}">
+            Signed in as: <strong th:text="${currentUser.displayName}">Administrator</strong>
+        </p>
     </section>
 
     <div th:if="${successMessage}" class="alert alert-success" role="status" th:text="${successMessage}"></div>
     <div th:if="${errorMessage}" class="alert alert-error" role="alert" th:text="${errorMessage}"></div>
-
-    <section class="panel" th:if="${!#lists.isEmpty(accounts)}" aria-label="Active demo account">
-        <form class="inline-form" th:action="@{/admin/session}" method="post">
-            <label for="userId"><strong>Viewing as account:</strong></label>
-            <select id="userId" name="userId">
-                <option th:each="account : ${accounts}" th:value="${account.userId}"
-                        th:selected="${currentUser != null and currentUser.userId == account.userId}"
-                        th:text="${account.displayName + ' (#' + account.userId + ')'}">Demo Account</option>
-            </select>
-            <button type="submit" class="btn btn-secondary">Switch Account</button>
-        </form>
-    </section>
 
     <section class="stats-grid" aria-label="Administration summary">
         <div class="stat-card"><div class="muted">Active Clubs</div><div class="stat-value" th:text="${activeClubCount}">0</div></div>
