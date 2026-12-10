@@ -55,7 +55,8 @@ public class AnnouncementService {
     @Transactional
     public void delete(Long clubId, Long announcementId, Long requesterId) {
         requireActiveClubLeader(clubId, requesterId);
-        Announcement announcement = requireAnnouncementInClub(clubId, announcementId);
+        Announcement announcement = announcements.lockByAnnouncementIdAndClubId(announcementId, clubId)
+                .orElseThrow(() -> new NoSuchElementException("Announcement not found in this club."));
         if (moderation.isHidden(announcementId)) {
             throw new IllegalStateException("This announcement is held by moderation.");
         }

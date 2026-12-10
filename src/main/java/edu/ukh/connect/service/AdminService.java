@@ -199,7 +199,10 @@ public class AdminService {
 
     /**
      * Directly hides an announcement by ID and logs the action.
-     * Rejects non-admins, invalid IDs, or blank/oversized reasons; returns false if already hidden.
+     * Rejects non-admins, invalid IDs, missing announcements, or blank/oversized reasons.
+     * Returns false if the announcement is already hidden.
+     *
+     * @throws NoSuchElementException if the announcement does not exist
      */
     public boolean hideAnnouncement(Long adminId, Long announcementId,
             String reason) {
@@ -207,6 +210,9 @@ public class AdminService {
         requireValidId(announcementId, "Announcement ID");
         String validatedReason = validateReason(reason);
 
+        if (!moderation.lockAnnouncementForModeration(announcementId)) {
+            throw new NoSuchElementException("Announcement not found.");
+        }
         return moderation.hide(new ModerationRecord(ModerationAction.HIDE_ANNOUNCEMENT,
                 announcementId, adminId, validatedReason, LocalDateTime.now(BAGHDAD_ZONE)));
     }

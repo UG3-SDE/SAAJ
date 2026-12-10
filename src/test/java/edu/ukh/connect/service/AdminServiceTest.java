@@ -10,6 +10,7 @@ import edu.ukh.connect.model.Student;
 import edu.ukh.connect.repository.AnnouncementRepository;
 import edu.ukh.connect.repository.UserRepository;
 import java.util.List;
+import java.util.NoSuchElementException;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -49,6 +50,7 @@ class AdminServiceTest extends DatabaseTest {
 
     private static final Long SAMPLE_CLUB_ID = 1L;
     private static final Long SAMPLE_GROUP_ID = 1L;
+    private static final Long MISSING_TARGET_ID = Long.MAX_VALUE;
     private static final int GROUP_CAPACITY = 5;
     private static final int ONE_PARTICIPANT = 1;
     private static final int DAYS_AHEAD = 2;
@@ -89,6 +91,38 @@ class AdminServiceTest extends DatabaseTest {
     }
 
     @Test
+    void ordinaryStudentCannotChangeClubGovernance() {
+        Club club = adminService.createClub(adminId, "Robotics", "Engineering", "Build robots");
+        Long id = club.getClubId();
+        assertTrue(adminService.assignClubLeader(adminId, id, studentId));
+
+        assertThrows(SecurityException.class,
+                () -> adminService.editClub(studentId, id, "Changed", "Engineering", "Changed"));
+        assertThrows(SecurityException.class, () -> adminService.assignClubLeader(studentId, id, otherStudentId));
+        assertThrows(SecurityException.class, () -> adminService.removeClubLeader(studentId, id, studentId));
+        assertThrows(SecurityException.class, () -> adminService.archiveClub(studentId, id));
+
+        Club saved = clubRepository.findById(id).orElseThrow();
+        assertEquals("Robotics", saved.getName());
+        assertTrue(saved.isLeader(studentId));
+        assertFalse(saved.isLeader(otherStudentId));
+        assertFalse(saved.isArchived());
+    }
+
+    @Test
+    void missingModerationTargetsAreRejectedWithoutAnAuditRecord() {
+        assertThrows(SecurityException.class,
+                () -> adminService.hideAnnouncement(studentId, MISSING_TARGET_ID, "Unauthorized"));
+        assertThrows(NoSuchElementException.class,
+                () -> adminService.hideAnnouncement(adminId, MISSING_TARGET_ID, "Missing target"));
+        assertThrows(NoSuchElementException.class,
+                () -> adminService.cancelStudyGroup(adminId, MISSING_TARGET_ID, "Missing target"));
+        assertThrows(NoSuchElementException.class,
+                () -> adminService.archiveStudyGroup(adminId, MISSING_TARGET_ID, "Missing target"));
+        assertTrue(adminService.getModerationLog(adminId).isEmpty());
+    }
+
+    @Test
     void adminHidesAnnouncementAndLogsModerationAction() {
         Club club = adminService.createClub(adminId, "Demo", "Science", "Test club");
         Announcement announcement = announcements.saveAndFlush(new Announcement(
@@ -99,10 +133,12 @@ class AdminServiceTest extends DatabaseTest {
         assertFalse(adminService.hideAnnouncement(
                 adminId, announcement, "Duplicate hide"));
         assertTrue(adminService.isAnnouncementHidden(announcement.getAnnouncementId()));
-        assertEquals(ONE_RECORD, adminService.getModerationLog(adminId).size());
-        assertEquals(
-                AdminService.ModerationAction.HIDE_ANNOUNCEMENT,
-                adminService.getModerationLog(adminId).get(0).getAction());
+        List<AdminService.ModerationRecord> audit = adminService.getModerationLog(adminId);
+        assertEquals(ONE_RECORD, audit.size());
+        assertEquals(AdminService.ModerationAction.HIDE_ANNOUNCEMENT, audit.getFirst().getAction());
+        assertEquals(announcement.getAnnouncementId(), audit.getFirst().getTargetId());
+        assertEquals(adminId, audit.getFirst().getAdminId());
+        assertEquals("Violates campus policy", audit.getFirst().getReason());
     }
 
     @Test
