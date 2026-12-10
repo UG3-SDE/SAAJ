@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Administrator Dashboard &mdash; UKH Connect</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body>
+<div th:replace="~{fragments/layout :: header}"></div>
+
+<main class="container">
+    <section class="hero">
+        <h1>Administrator Dashboard</h1>
+        <p class="muted">Manage campus clubs, club leaders, and direct content moderation (Asia/Baghdad time).</p>
+        <p class="muted" th:if="${currentUser != null}">
+            Signed in as: <strong th:text="${currentUser.displayName}">Administrator</strong>
+        </p>
+    </section>
+
+    <div th:if="${successMessage}" class="alert alert-success" role="status" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-error" role="alert" th:text="${errorMessage}"></div>
+
+    <section class="stats-grid" aria-label="Administration summary">
+        <div class="stat-card"><div class="muted">Active Clubs</div><div class="stat-value" th:text="${activeClubCount}">0</div></div>
+        <div class="stat-card"><div class="muted">Archived Clubs</div><div class="stat-value" th:text="${archivedClubCount}">0</div></div>
+        <div class="stat-card"><div class="muted">Hidden Announcements</div><div class="stat-value" th:text="${hiddenAnnouncementCount}">0</div></div>
+        <div class="stat-card"><div class="muted">Moderation Actions</div><div class="stat-value" th:text="${#lists.size(moderationLog)}">0</div></div>
+    </section>
+
+    <section class="panel" aria-label="Create new club">
+        <h2>Create New Club</h2>
+        <form class="stack-form" th:action="@{/admin/clubs}" method="post">
+            <div class="filter-form">
+                <div class="field">
+                    <label for="newClubName">Club Name</label>
+                    <input id="newClubName" type="text" name="name" maxlength="100" required placeholder="e.g., UKH Debate Club">
+                </div>
+                <div class="field">
+                    <label for="newClubCategory">Category</label>
+                    <select id="newClubCategory" name="category" required>
+                        <option th:each="cat : ${categories}" th:value="${cat}" th:text="${cat}">Category</option>
+                    </select>
+                </div>
+            </div>
+            <div class="field">
+                <label for="newClubDescription">Description</label>
+                <textarea id="newClubDescription" name="description" rows="2" maxlength="500" required></textarea>
+            </div>
+            <div class="action-row"><button type="submit" class="btn btn-primary">Create Club</button></div>
+        </form>
+    </section>
+
+    <section class="panel" aria-label="Club and leader governance">
+        <h2>Club &amp; Leader Governance</h2>
+        <p class="muted" th:if="${#lists.isEmpty(clubs)}">No clubs exist yet.</p>
+        <div class="stack-list" th:if="${!#lists.isEmpty(clubs)}">
+            <article class="list-item" th:each="club : ${clubs}">
+                <div class="badge-row">
+                    <span class="badge" th:text="${club.category}">Category</span>
+                    <span class="badge badge-joined" th:if="${!club.archived}">Active</span>
+                    <span class="badge badge-archived" th:if="${club.archived}">Archived</span>
+                </div>
+                <h3 th:text="${club.name}">Club Name</h3>
+                <p class="muted" th:text="${club.description}">Description</p>
+                <p class="muted">Members: <strong th:text="${club.memberCount}">0</strong></p>
+
+                <div class="chip-row">
+                    <span class="muted"><strong>Leaders:</strong></span>
+                    <span class="muted" th:if="${#lists.isEmpty(club.leaders)}">None</span>
+                    <form class="chip-form" th:each="leader : ${club.leaders}"
+                          th:action="@{/admin/clubs/{id}/leaders/remove(id=${club.clubId})}" method="post">
+                        <input type="hidden" name="studentId" th:value="${leader.userId}">
+                        <span class="badge badge-leader" th:text="${leader.displayName + ' (#' + leader.userId + ')'}">Leader</span>
+                        <button type="submit" class="btn btn-secondary btn-sm">Remove</button>
+                    </form>
+                </div>
+
+                <div class="admin-controls" th:if="${!club.archived}">
+                    <form class="inline-form" th:if="${!#lists.isEmpty(students)}"
+                          th:action="@{/admin/clubs/{id}/leaders(id=${club.clubId})}" method="post">
+                        <select name="studentId" required>
+                            <option th:each="s : ${students}" th:value="${s.userId}" th:text="${s.displayName + ' (' + s.department + ')'}">Student</option>
+                        </select>
+                        <button type="submit" class="btn btn-secondary btn-sm">Assign Leader</button>
+                    </form>
+                    <details class="details-box">
+                        <summary>Edit Club Details</summary>
+                        <form class="stack-form" th:action="@{/admin/clubs/{id}/edit(id=${club.clubId})}" method="post">
+                            <input type="text" name="name" maxlength="100" required th:value="${club.name}">
+                            <select name="category" required>
+                                <option th:each="cat : ${categories}" th:value="${cat}" th:selected="${club.category == cat}" th:text="${cat}">Category</option>
+                            </select>
+                            <textarea name="description" rows="2" maxlength="500" required th:text="${club.description}"></textarea>
+                            <button type="submit" class="btn btn-primary btn-sm">Save Club</button>
+                        </form>
+                    </details>
+                    <form th:action="@{/admin/clubs/{id}/archive(id=${club.clubId})}" method="post"
+                          onsubmit="return confirm('Archive this club? It will be hidden from students.');">
+                        <button type="submit" class="btn btn-danger btn-sm">Archive Club</button>
+                    </form>
+                </div>
+            </article>
+        </div>
+    </section>
+
+    <section class="panel" aria-label="Announcement moderation">
+        <h2>Direct Moderation &mdash; Club Announcements</h2>
+        <p class="muted" th:if="${#lists.isEmpty(announcements)}">No club announcements exist yet.</p>
+        <div class="stack-list" th:if="${!#lists.isEmpty(announcements)}">
+            <article class="list-item" th:each="ann : ${announcements}">
+                <div class="badge-row">
+                    <span class="badge" th:text="${ann.clubName}">Club</span>
+                    <span class="badge badge-joined" th:if="${!ann.hidden}">Visible</span>
+                    <span class="badge badge-archived" th:if="${ann.hidden}">Hidden</span>
+                </div>
+                <h3 th:text="${ann.title}">Title</h3>
+                <p th:text="${ann.body}">Body</p>
+                <p class="muted">Posted: <span th:text="${#temporals.format(ann.createdAt, 'yyyy-MM-dd HH:mm')}">Time</span> (Asia/Baghdad)</p>
+                <form class="inline-form" th:if="${!ann.hidden}"
+                      th:action="@{/admin/announcements/{id}/hide(id=${ann.announcementId})}" method="post"
+                      onsubmit="return confirm('Hide this announcement from all students?');">
+                    <input type="text" name="reason" maxlength="300" required placeholder="Moderation reason...">
+                    <button type="submit" class="btn btn-danger btn-sm">Hide Announcement</button>
+                </form>
+            </article>
+        </div>
+    </section>
+
+    <section class="panel" aria-label="Study group moderation">
+        <h2>Direct Moderation &mdash; Study Groups</h2>
+        <p class="muted" th:if="${#lists.isEmpty(groups)}">No study groups exist yet.</p>
+        <div class="stack-list" th:if="${!#lists.isEmpty(groups)}">
+            <article class="list-item" th:each="group : ${groups}">
+                <div class="badge-row">
+                    <span class="badge"
+                          th:classappend="${group.status.name() == 'CANCELLED' or group.status.name() == 'ARCHIVED'} ? ' badge-archived' : ' badge-joined'"
+                          th:text="${group.status}">OPEN</span>
+                </div>
+                <h3 th:text="${group.courseTopic}">Topic</h3>
+                <p class="muted">
+                    Venue: <strong th:text="${group.venue}">Room</strong> &bull;
+                    Time: <strong th:text="${#temporals.format(group.meetingDateTime, 'yyyy-MM-dd HH:mm')}">Time</strong> (Asia/Baghdad) &bull;
+                    Seats: <strong th:text="${group.occupiedSeats + '/' + group.maxCapacity}">1/6</strong>
+                </p>
+                <div class="admin-controls">
+                    <form class="inline-form" th:if="${group.cancellable}"
+                          th:action="@{/admin/groups/{id}/cancel(id=${group.groupId})}" method="post"
+                          onsubmit="return confirm('Cancel this study group?');">
+                        <input type="text" name="reason" maxlength="300" required placeholder="Cancellation reason...">
+                        <button type="submit" class="btn btn-danger btn-sm">Cancel Group</button>
+                    </form>
+                    <form class="inline-form" th:if="${group.archivable}"
+                          th:action="@{/admin/groups/{id}/archive(id=${group.groupId})}" method="post"
+                          onsubmit="return confirm('Archive this study group?');">
+                        <input type="text" name="reason" maxlength="300" required placeholder="Archive reason...">
+                        <button type="submit" class="btn btn-secondary btn-sm">Archive Group</button>
+                    </form>
+                </div>
+            </article>
+        </div>
+    </section>
+
+    <section class="panel" aria-label="Moderation audit log">
+        <h2>Moderation Audit Log (Asia/Baghdad)</h2>
+        <p class="muted" th:if="${#lists.isEmpty(moderationLog)}">No moderation actions have been recorded yet.</p>
+        <div class="table-wrap" th:if="${!#lists.isEmpty(moderationLog)}">
+            <table class="data-table">
+                <thead>
+                <tr><th>Action</th><th>Target</th><th>Admin</th><th>Reason</th><th>Timestamp (Asia/Baghdad)</th></tr>
+                </thead>
+                <tbody>
+                <tr th:each="entry : ${moderationLog}">
+                    <td th:text="${entry.action}">HIDE_ANNOUNCEMENT</td>
+                    <td th:text="${'#' + entry.targetId}">#1</td>
+                    <td th:text="${accountNames.getOrDefault(entry.adminId, 'Admin #' + entry.adminId)}">Admin</td>
+                    <td th:text="${entry.reason}">Reason</td>
+                    <td th:text="${#temporals.format(entry.timestamp, 'yyyy-MM-dd HH:mm')}">Time</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>
