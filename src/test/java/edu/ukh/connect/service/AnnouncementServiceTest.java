@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -256,6 +257,27 @@ class AnnouncementServiceTest extends DatabaseTest {
         assertOriginalPracticeContent(announcementId);
         assertTrue(admins.isAnnouncementHidden(announcementId));
         assertTrue(service.listVisibleForMember(clubId, memberId).isEmpty());
+    }
+
+    @Test
+    void revokedLeaderKeepsMemberAccessButCannotWriteAnnouncements() {
+        Long announcementId = publishPractice();
+        Long adminId = student("Test admin");
+        sql.update("insert into administrators(user_id) values (?)", adminId);
+        assertTrue(admins.removeClubLeader(adminId, clubId, leaderId));
+
+        Club club = clubs.findById(clubId).orElseThrow();
+        assertFalse(club.isLeader(leaderId));
+        assertTrue(club.isMember(leaderId));
+        assertThrows(SecurityException.class, () -> publishPractice());
+        assertThrows(SecurityException.class,
+                () -> service.edit(clubId, announcementId, leaderId, "New title", "New body"));
+        assertThrows(SecurityException.class, () -> service.delete(clubId, announcementId, leaderId));
+
+        assertEquals(initialCount + 1, announcements.count());
+        assertOriginalPracticeContent(announcementId);
+        assertEquals(List.of(announcementId), service.listVisibleForMember(clubId, leaderId).stream()
+                .map(Announcement::getAnnouncementId).toList());
     }
 
     private Long publishPractice() {
