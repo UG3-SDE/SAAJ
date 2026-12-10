@@ -32,12 +32,14 @@ public class ModerationRepository {
                 """, Boolean.class, announcementId);
     }
 
-    /** Records a hide exactly once. The unique audit row also controls visibility. */
+    /** Records a hide exactly once per live announcement and remembers the original target ID. */
     public boolean hide(ModerationRecord entry) {
+        Long targetId = entry.getTargetId();
         return sql.update("""
-                insert into moderation_records(action, announcement_id, admin_id, reason, recorded_at)
-                values (?, ?, ?, ?, ?) on conflict (announcement_id) do nothing
-                """, entry.getAction().name(), entry.getTargetId(), entry.getAdminId(),
+                insert into moderation_records(action, announcement_id, historical_announcement_id,
+                    admin_id, reason, recorded_at)
+                values (?, ?, ?, ?, ?, ?) on conflict (announcement_id) do nothing
+                """, entry.getAction().name(), targetId, targetId, entry.getAdminId(),
                 entry.getReason(), entry.getTimestamp()) == 1;
     }
 
@@ -62,10 +64,10 @@ public class ModerationRepository {
                 entry.getReason(), entry.getTimestamp());
     }
 
-    /** Retrieves actions in insertion order. */
+    /** Retrieves actions in insertion order, including the original ID of a deleted announcement. */
     public List<ModerationRecord> history() {
         return sql.query("""
-                select action, coalesce(announcement_id, group_id), admin_id, reason, recorded_at
+                select action, coalesce(historical_announcement_id, group_id), admin_id, reason, recorded_at
                 from moderation_records order by id
                 """, (row, index) -> new ModerationRecord(ModerationAction.valueOf(row.getString(1)),
                 row.getLong(2), row.getLong(3), row.getString(4), row.getObject(5, LocalDateTime.class)));

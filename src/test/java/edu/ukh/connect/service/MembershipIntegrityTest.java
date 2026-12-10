@@ -6,10 +6,13 @@ import edu.ukh.connect.model.Group;
 import edu.ukh.connect.model.Group.GroupStatus;
 import edu.ukh.connect.model.Student;
 import edu.ukh.connect.model.User;
+import edu.ukh.connect.repository.AnnouncementRepository;
 import edu.ukh.connect.repository.ClubRepository;
 import edu.ukh.connect.repository.ClubRepository.JoinStatus;
 import edu.ukh.connect.repository.ParticipantRepository;
 import edu.ukh.connect.repository.UserRepository;
+import edu.ukh.connect.service.AdminService.ModerationAction;
+import edu.ukh.connect.service.AdminService.ModerationRecord;
 import edu.ukh.connect.service.GroupService.JoinResult;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -36,6 +39,8 @@ class MembershipIntegrityTest extends DatabaseTest {
     @Autowired private ClubRepository clubRepository;
     @Autowired private MembershipService memberships;
     @Autowired private AdminService admins;
+    @Autowired private AnnouncementService announcementService;
+    @Autowired private AnnouncementRepository announcements;
     @Autowired private UserRepository users;
     @Autowired private ParticipantRepository participants;
     @Autowired private JdbcTemplate sql;
@@ -173,6 +178,57 @@ class MembershipIntegrityTest extends DatabaseTest {
         assertEquals(GroupStatus.ARCHIVED, persistedGroupStatus(id));
         assertEquals(2, participants.count(id));
         assertTrue(groups.getVisibleRoster(id, contender).isEmpty());
+    }
+
+    @Test
+    void committedHidePreventsWaitingLeaderDelete() throws Exception {
+        Long admin = administrator();
+        Long leader = student();
+        Long clubId = club().getClubId();
+        assertTrue(admins.assignClubLeader(admin, clubId, leader));
+        Long announcementId = announcementService.publish(clubId, leader, "Notice", "Synthetic content")
+                .getAnnouncementId();
+
+        withContendingWrite(() -> assertTrue(admins.hideAnnouncement(admin, announcementId, "Moderation hold")),
+                () -> {
+                    IllegalStateException rejected = assertThrows(IllegalStateException.class,
+                            () -> announcementService.delete(clubId, announcementId, leader));
+                    assertEquals("This announcement is held by moderation.", rejected.getMessage());
+                });
+
+        assertTrue(announcements.existsById(announcementId));
+        assertTrue(admins.isAnnouncementHidden(announcementId));
+        List<ModerationRecord> audit = announcementAudit(admin, announcementId);
+        assertEquals(1, audit.size());
+        assertEquals(admin, audit.getFirst().getAdminId());
+        assertEquals("Moderation hold", audit.getFirst().getReason());
+    }
+
+    @Test
+    void committedLeaderDeleteRejectsWaitingHideWithoutAnAudit() throws Exception {
+        Long admin = administrator();
+        Long leader = student();
+        Long clubId = club().getClubId();
+        assertTrue(admins.assignClubLeader(admin, clubId, leader));
+        Long announcementId = announcementService.publish(clubId, leader, "Notice", "Synthetic content")
+                .getAnnouncementId();
+
+        withContendingWrite(() -> announcementService.delete(clubId, announcementId, leader),
+                () -> {
+                    NoSuchElementException rejected = assertThrows(NoSuchElementException.class,
+                            () -> admins.hideAnnouncement(admin, announcementId, "Missing target"));
+                    assertEquals("Announcement not found.", rejected.getMessage());
+                });
+
+        assertFalse(announcements.existsById(announcementId));
+        assertTrue(announcementAudit(admin, announcementId).isEmpty());
+    }
+
+    private List<ModerationRecord> announcementAudit(Long admin, Long announcementId) {
+        return admins.getModerationLog(admin).stream()
+                .filter(record -> record.getAction() == ModerationAction.HIDE_ANNOUNCEMENT
+                        && announcementId.equals(record.getTargetId()))
+                .toList();
     }
 
     private GroupStatus persistedGroupStatus(Long id) {
