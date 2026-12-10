@@ -143,29 +143,67 @@ public class GroupService {
         };
     }
 
+    /** Outcome of a request to release the student's own seat. */
+    public enum LeaveResult {
+        LEFT, GROUP_UNAVAILABLE, ORGANIZER_CANNOT_LEAVE, NOT_PARTICIPANT
+    }
+
     /** Returns true only when a participant other than the organizer releases a seat in an active group. */
     public boolean leaveGroup(Long groupId, Long studentId) {
+        return leaveGroupWithResult(groupId, studentId) == LeaveResult.LEFT;
+    }
 
+    /** Releases an ordinary participant's seat under the group lock or returns the rejection reason. */
+    public LeaveResult leaveGroupWithResult(Long groupId, Long studentId) {
         Group group = groupId == null ? null : groups.lockById(groupId).orElse(null);
-
-        if (group == null
-                || group.getOrganizerId().equals(studentId)
-                || !group.isActive(LocalDateTime.now(BAGHDAD))) {
-            return false;
+        if (group == null) {
+            return LeaveResult.GROUP_UNAVAILABLE;
         }
-
-        return participants.remove(groupId, studentId);
+        if (group.getOrganizerId().equals(studentId)) {
+            return LeaveResult.ORGANIZER_CANNOT_LEAVE;
+        }
+        if (!group.isActive(LocalDateTime.now(BAGHDAD))) {
+            return LeaveResult.GROUP_UNAVAILABLE;
+        }
+        return participants.remove(groupId, studentId) ? LeaveResult.LEFT : LeaveResult.NOT_PARTICIPANT;
     }
 
     /**
-     * Updates group details if the requester organizes the active group, otherwise returns false.
+     * Removes an ordinary participant from an active group at the organizer's request.
+     * Returns true only when a seat is released.
+     */
+    public boolean removeParticipant(Long groupId, Long requesterId, Long participantId) {
+        if (groupId == null || groupId <= 0 || requesterId == null || requesterId <= 0
+                || participantId == null || participantId <= 0) {
+            return false;
+        }
+        Group group = groups.lockById(groupId).orElse(null);
+        if (!canManage(group, requesterId) || group.getOrganizerId().equals(participantId)) {
+            return false;
+        }
+        return participants.remove(groupId, participantId);
+    }
+
+    /**
+     * Updates an active group for its organizer while preserving the description.
      *
      * @throws IllegalArgumentException if the details are invalid or capacity is below the occupied seat count
      */
     public boolean editGroup(Long groupId, Long requesterId, String courseTopic,
             LocalDateTime meetingDateTime, String venue, int maxCapacity) {
+        return editGroup(groupId, requesterId, courseTopic, meetingDateTime, venue, maxCapacity, null);
+    }
+
+    /**
+     * Updates an active group for its organizer. A null description preserves the current value
+     * and a blank description clears it. Returns false when the requester cannot edit the group.
+     *
+     * @throws IllegalArgumentException if the details are invalid or capacity is below the occupied seat count
+     */
+    public boolean editGroup(Long groupId, Long requesterId, String courseTopic,
+            LocalDateTime meetingDateTime, String venue, int maxCapacity, String description) {
         Group group = groupId == null ? null : groups.lockById(groupId).orElse(null);
-        
+
         if (!canManage(group, requesterId)) {
             return false;
         }
@@ -175,12 +213,7 @@ public class GroupService {
         if (maxCapacity < occupiedSeats) {
             throw new IllegalArgumentException("Capacity is below the participant count.");
         }
-        group.updateDetails(
-            courseTopic,
-            meetingDateTime,
-            venue,
-            maxCapacity,
-            occupiedSeats);
+        group.updateDetails(courseTopic, meetingDateTime, venue, maxCapacity, occupiedSeats, description);
         return true;
     }
 

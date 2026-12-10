@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Tests US-08 joining, leaving and capacity rules against PostgreSQL. */
+/** Tests group participation, capacity and organizer removal against PostgreSQL. */
 class StudyGroupJoinTest extends DatabaseTest {
 
     private static final int CAPACITY = 3;
@@ -159,6 +159,56 @@ class StudyGroupJoinTest extends DatabaseTest {
         assertEquals(CAPACITY - 1, participants.count(group.getId()));
         assertTrue(service.joinGroup(group.getId(), extraStudentId));
         assertEquals(CAPACITY, participants.count(group.getId()));
+    }
+
+    @Test
+    void organizerRemovalRevokesRosterAccessAndReleasesExactlyOneSeat() {
+        Long id = group.getId();
+        fillGroup();
+        assertEquals(CAPACITY, service.getVisibleRoster(id, studentId).size());
+        assertFalse(service.joinGroup(id, extraStudentId));
+
+        assertTrue(service.removeParticipant(id, organizerId, studentId));
+        assertFalse(service.removeParticipant(id, organizerId, studentId));
+        assertTrue(service.getVisibleRoster(id, studentId).isEmpty());
+        assertEquals(CAPACITY - 1, service.getVisibleRoster(id, otherStudentId).size());
+        assertEquals(CAPACITY - 1, participants.count(id));
+
+        assertTrue(service.joinGroup(id, extraStudentId));
+        assertEquals(CAPACITY, participants.count(id));
+    }
+
+    @Test
+    void organizerRemovalRejectsNonorganizersAndPreservesTheOrganizerSeat() {
+        Long id = group.getId();
+        fillGroup();
+
+        assertFalse(service.removeParticipant(id, otherStudentId, studentId));
+        assertFalse(service.removeParticipant(id, organizerId, organizerId));
+        assertEquals(CAPACITY, participants.count(id));
+        assertEquals(CAPACITY, service.getVisibleRoster(id, studentId).size());
+    }
+
+    @Test
+    void organizerRemovalRejectsInvalidIdsAndMissingParticipants() {
+        Long id = group.getId();
+        fillGroup();
+
+        assertFalse(service.removeParticipant(MISSING_ID, organizerId, studentId));
+        assertFalse(service.removeParticipant(id, null, studentId));
+        assertFalse(service.removeParticipant(id, organizerId, 0L));
+        assertFalse(service.removeParticipant(id, organizerId, extraStudentId));
+        assertEquals(CAPACITY, participants.count(id));
+    }
+
+    @Test
+    void organizerRemovalRejectsInactiveGroups() {
+        Long id = group.getId();
+        fillGroup();
+        assertTrue(service.cancelGroup(id, organizerId));
+
+        assertFalse(service.removeParticipant(id, organizerId, studentId));
+        assertEquals(CAPACITY, participants.count(id));
     }
 
     @Test

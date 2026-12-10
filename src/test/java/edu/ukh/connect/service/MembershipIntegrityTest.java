@@ -3,12 +3,14 @@ package edu.ukh.connect.service;
 import edu.ukh.connect.DatabaseTest;
 import edu.ukh.connect.model.Club;
 import edu.ukh.connect.model.Group;
+import edu.ukh.connect.model.Group.GroupStatus;
 import edu.ukh.connect.model.Student;
 import edu.ukh.connect.model.User;
 import edu.ukh.connect.repository.ClubRepository;
 import edu.ukh.connect.repository.ClubRepository.JoinStatus;
 import edu.ukh.connect.repository.ParticipantRepository;
 import edu.ukh.connect.repository.UserRepository;
+import edu.ukh.connect.service.GroupService.JoinResult;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -43,6 +45,12 @@ class MembershipIntegrityTest extends DatabaseTest {
         return users.saveAndFlush(new Student("Demo", "Science", 2, List.of(), List.of())).getUserId();
     }
 
+    private Long administrator() {
+        Long id = users.saveAndFlush(new User("Demo administrator")).getUserId();
+        sql.update("insert into administrators(user_id) values (?)", id);
+        return id;
+    }
+
     private Club club() {
         return clubRepository.save(new Club("Music", "Arts", "Practice sessions"));
     }
@@ -55,8 +63,7 @@ class MembershipIntegrityTest extends DatabaseTest {
     @Test
     void missingStudentsAndAccountOnlyUsersCannotAcquireStudentRecords() {
         Long organizer = student();
-        Long admin = users.saveAndFlush(new User("Demo administrator")).getUserId();
-        sql.update("insert into administrators(user_id) values (?)", admin);
+        Long admin = administrator();
         Club club = club();
         Group group = group(organizer);
         for (Long invalid : List.of(Long.MAX_VALUE, admin)) {
@@ -113,6 +120,64 @@ class MembershipIntegrityTest extends DatabaseTest {
         withContendingWrite(() -> assertTrue(groups.joinGroup(group.getId(), contender)),
                 () -> assertThrows(IllegalArgumentException.class, () -> reduceCapacity(group, organizer)));
         assertOccupancy(group, 3);
+    }
+
+    @Test
+    void waitingJoinClaimsTheSeatReleasedByOrganizerRemoval() throws Exception {
+        Long organizer = student();
+        Long removed = student();
+        Long retained = student();
+        Long contender = student();
+        Group group = group(organizer);
+        Long id = group.getId();
+        assertTrue(groups.joinGroup(id, removed));
+        assertTrue(groups.joinGroup(id, retained));
+
+        withContendingWrite(() -> assertTrue(groups.removeParticipant(id, organizer, removed)),
+                () -> assertEquals(JoinResult.JOINED, groups.joinGroupWithResult(id, contender)));
+
+        assertOccupancy(group, 3);
+        assertEquals(GroupStatus.FULL, persistedGroupStatus(id));
+        assertTrue(groups.getVisibleRoster(id, removed).isEmpty());
+        assertEquals(3, groups.getVisibleRoster(id, retained).size());
+        assertEquals(3, groups.getVisibleRoster(id, contender).size());
+    }
+
+    @Test
+    void committedOrganizerCancellationRejectsWaitingJoin() throws Exception {
+        Long organizer = student();
+        Long contender = student();
+        Group group = group(organizer);
+        Long id = group.getId();
+        assertTrue(groups.joinGroup(id, student()));
+
+        withContendingWrite(() -> assertTrue(groups.cancelGroup(id, organizer)),
+                () -> assertEquals(JoinResult.CANCELLED, groups.joinGroupWithResult(id, contender)));
+
+        assertEquals(GroupStatus.CANCELLED, persistedGroupStatus(id));
+        assertEquals(2, participants.count(id));
+        assertTrue(groups.getVisibleRoster(id, contender).isEmpty());
+    }
+
+    @Test
+    void committedAdminArchiveRejectsWaitingJoin() throws Exception {
+        Long admin = administrator();
+        Long contender = student();
+        Group group = group(student());
+        Long id = group.getId();
+        assertTrue(groups.joinGroup(id, student()));
+
+        withContendingWrite(() -> assertTrue(admins.archiveStudyGroup(admin, id, "Archive obsolete session")),
+                () -> assertEquals(JoinResult.ARCHIVED, groups.joinGroupWithResult(id, contender)));
+
+        assertEquals(GroupStatus.ARCHIVED, persistedGroupStatus(id));
+        assertEquals(2, participants.count(id));
+        assertTrue(groups.getVisibleRoster(id, contender).isEmpty());
+    }
+
+    private GroupStatus persistedGroupStatus(Long id) {
+        Group saved = groups.getGroupById(id).orElseThrow();
+        return saved.getStatus(participants.count(id), LocalDateTime.now(AdminService.BAGHDAD_ZONE));
     }
 
     private boolean reduceCapacity(Group group, Long organizer) {

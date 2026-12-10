@@ -1,5 +1,7 @@
 package edu.ukh.connect.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -7,6 +9,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Inheritance;
 import jakarta.persistence.InheritanceType;
 import jakarta.persistence.Table;
+import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * Represents a general user of the UKH Connect platform.
@@ -17,6 +21,10 @@ import jakarta.persistence.Table;
 @Table(name = "accounts")
 @Inheritance(strategy = InheritanceType.JOINED)
 public class User {
+    private static final int MAX_EMAIL_LENGTH = 254;
+    private static final Pattern EMAIL_PATTERN = Pattern.compile(
+            "[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*"
+                    + "@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?");
 
     protected User() {
     }
@@ -25,6 +33,12 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long userId;
     private String displayName;
+    @JsonIgnore
+    @Column(name = "email")
+    private String email;
+    @JsonIgnore
+    @Column(name = "password_hash")
+    private String passwordHash;
 
     /**
      * Creates a user with a unique ID and display name.
@@ -56,6 +70,27 @@ public class User {
      */
     public Long getUserId() {
         return userId;
+    }
+
+    /** Indicates whether the account has both credential fields stored. */
+    public boolean hasStoredCredentials() {
+        return email != null && passwordHash != null;
+    }
+
+    /**
+     * Trims and lowercases an account email for identity lookup.
+     *
+     * @throws IllegalArgumentException if the email is missing or malformed
+     */
+    public static String normalizeEmail(String email) {
+        if (email == null) {
+            throw new IllegalArgumentException("Email is required.");
+        }
+        String normalized = email.strip().toLowerCase(Locale.ROOT);
+        if (normalized.length() > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.matcher(normalized).matches()) {
+            throw new IllegalArgumentException("Enter a valid email address.");
+        }
+        return normalized;
     }
 
     /**
