@@ -39,7 +39,7 @@ BB-06-01 and BB-06-05 found the related missing Publish and Edit actions on the 
 
 ## Supporting evidence
 
-See the live HTTP observations, before-and-after row count and service test result in [evidence.txt](evidence.txt). The [acceptance table](part-b.md) records BB-06-01, BB-06-05 and BB-06-06 separately.
+The [acceptance table](part-b.md#system-acceptance-test-cases) records BB-06-01, BB-06-05 and BB-06-06 separately, including the live HTTP result and the unchanged row count.
 
 # D-06-02 — Joined member dashboard does not display club announcements
 
@@ -69,4 +69,4 @@ The club feed showed the announcement. The club and home navigation exposed no m
 
 ## Supporting evidence
 
-See BB-06-02 and BB-06-12 in [evidence.txt](evidence.txt).
+See BB-06-02 and BB-06-12 in the [acceptance table](part-b.md#system-acceptance-test-cases).

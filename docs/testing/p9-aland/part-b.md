@@ -2,7 +2,7 @@
 
 UKH Connect, Team SAAJ. Acceptance criteria come from corrected P2 Task 3. The table follows Part B Task 3, Template C. The unit tests use the Setup, Call and Assertion structure from Lecture 10.2.
 
-Tested baseline `6d2212d59a209718a902cc4987bc1038ab740c97` on 11 December 2026 (Asia/Baghdad), with the five added unit methods. See the [execution evidence](evidence.txt) and [defect reports](bug-report.md).
+Tested baseline `6d2212d59a209718a902cc4987bc1038ab740c97` on 11 December 2026 (Asia/Baghdad), with the five added unit methods. See the results summary below and the [defect reports](bug-report.md).
 
 ## US-06 acceptance criteria
 
