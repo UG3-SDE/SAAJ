@@ -1,0 +1,83 @@
+UKH Connect — CSE301 P9 execution evidence for Aland Seerwan
+Baseline: 6d2212d59a209718a902cc4987bc1038ab740c97 (fetched origin/main)
+Branch: feature/announcement-tests, with five new unit methods in the working tree
+Date: 11 December 2026, Asia/Baghdad
+Environment: Temurin Java 21.0.13.1, Maven 3.9.11, Spring Boot 3.4.5,
+JUnit Jupiter 5.11.4, Surefire 3.5.3 and PostgreSQL 16.14.
+Maven integration tests used the guarded disposable ukh_test database.
+The live dev-profile app used a separate, disposable acceptance database
+with synthetic demo data. Raw environment values are omitted.
+
+$ mvn -B -ntp -Dstyle.color=never -Dtest=AnnouncementTest,ClubDescriptionBoundaryTest test
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.112 s -- in edu.ukh.connect.model.AnnouncementTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in edu.ukh.connect.model.ClubDescriptionBoundaryTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  4.707 s
+[INFO] Finished at: 2026-12-11T22:34:50+03:00
+
+$ mvn -B -ntp -Dstyle.color=never clean verify
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.010 s -- in edu.ukh.connect.model.AnnouncementTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in edu.ukh.connect.model.ClubDescriptionBoundaryTest
+[INFO] Tests run: 25, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.290 s -- in edu.ukh.connect.service.AnnouncementServiceTest
+[INFO] Tests run: 32, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.133 s -- in edu.ukh.connect.service.StudyGroupJoinTest
+[INFO] Tests run: 161, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  39.380 s
+[INFO] Finished at: 2026-12-11T22:35:59+03:00
+
+Selected successful Surefire cases from the full run
+PASS AnnouncementTest.updateChangesContentAndPreservesClubAndCreationTime
+PASS AnnouncementTest.emptyBodyRejectsUpdateAndPreservesOriginalContent
+PASS AnnouncementTest.acceptsFirstPositiveClubIdAndSingleCharacterContent
+PASS AnnouncementTest.rejectsNonPositiveClubId(long)[1]
+PASS AnnouncementTest.rejectsNonPositiveClubId(long)[2]
+PASS AnnouncementTest.rejectsNonPositiveClubId(long)[3]
+PASS ClubDescriptionBoundaryTest.assignedLeaderCanSaveDescriptionAtMaximumLength
+PASS AnnouncementServiceTest.ordinaryMemberCannotPublish
+PASS AnnouncementServiceTest.invalidEditPreservesBothOriginalFields(String)[1]
+PASS AnnouncementServiceTest.invalidEditPreservesBothOriginalFields(String)[2]
+PASS AnnouncementServiceTest.invalidEditPreservesBothOriginalFields(String)[3]
+PASS AnnouncementServiceTest.leadershipOfAnotherClubDoesNotAuthorizePublication
+PASS AnnouncementServiceTest.titleAndBodyEachRequireContent(String)[1]
+PASS AnnouncementServiceTest.titleAndBodyEachRequireContent(String)[2]
+PASS AnnouncementServiceTest.titleAndBodyEachRequireContent(String)[3]
+PASS AnnouncementServiceTest.assignedLeaderPermanentlyDeletesAnOrdinaryAnnouncement
+
+Live acceptance evidence (HTTP response and database assertions)
+The packaged application was launched on loopback with the dev profile.
+The assigned leader and ordinary joined member used separate demo sessions.
+The SQL fixture and manual reproduction steps are in bug-report.md.
+
+Isolated database row count for the synthetic deletion target before the live checks: 1
+Running dev-profile app selected the assigned Engineering Club leader (HTTP 200, Club Leader badge) and an ordinary joined member (HTTP 200, Member badge).
+Leader's Club Announcements section rendered the single synthetic fixture; forms/buttons/links in that section: []
+BB-06-01 FAIL: leader club page has no announcement publish action, so submission and timing could not be exercised.
+BB-06-02 PASS: member club page returned HTTP 200 and the fixture title and body each appeared once.
+BB-06-04 PASS (interface only): no announcement publish form was rendered for the ordinary member.
+BB-06-05 FAIL: existing post has no Edit action. The separate club-details Save Changes button is present.
+BB-06-06 FAIL: no Delete action or confirmation on the initial view or either refresh. The same post remained visible.
+BB-06-08 BLOCKED: no supported publish action for the empty-body submission.
+BB-06-09 BLOCKED: no supported publication entry point for a request with the body omitted.
+BB-06-11 BLOCKED: initial confirmed deletion could not be completed.
+BB-06-12 FAIL: home and club navigation expose no member dashboard; GET /dashboard returned HTTP 404.
+BB-06-03 PASS (demo role): after leaving and reopening the club in a fresh session, HTTP 200 returned the join prompt with neither restricted value in the response.
+Isolated database row count for the same target after the delete workflow checks: 1
+SERVICE LARGE CONTENT PASS: publish and member read round-tripped title length 1024 and body length 10001 without truncation.
+BB-06-07 PASS: assigned leader as joined member saw the seeded boundary values A and B.
+BB-06-10 PASS: HTTP 200 rendered the complete lengths of 1024 (title) and 10001 (body).
+
+Summary
+Focused Maven: 7 executed, 7 passed, 0 failed, 0 errors, 0 skipped.
+Full Maven: 161 executed, 161 passed, 0 failed, 0 errors, 0 skipped.
+System acceptance: 12 designed, 9 executed, 5 passed, 4 failed, 3 blocked.
+Defects: 2 open, 0 fixed.
+D-06-01: leader announcement workflow missing (publish, edit, confirmed delete).
+D-06-02: joined member dashboard missing.
+The existing service deletion case checks that a second deletion rejects the missing target.
+System-level blank/omitted input and repeat deletion were blocked by absent web actions.
+The AC1 two-second target could not be measured without the publication workflow.
+Environment: the sandbox initially denied local sockets. Approved loopback execution
+used the isolated PostgreSQL cluster. No Maven environment blockers remained.
