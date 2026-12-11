@@ -10,6 +10,7 @@ import jakarta.persistence.Inheritance;
 import jakarta.persistence.InheritanceType;
 import jakarta.persistence.Table;
 import java.util.Locale;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 /**
@@ -78,6 +79,35 @@ public class User {
     }
 
     /**
+     * Stores the sign-in email and the hashed password together. The
+     * database requires both or neither, so they are always set as a pair.
+     *
+     * @param email sign-in email; stored trimmed and lower case
+     * @param passwordHash hashed password, never the plain text
+     * @throws IllegalArgumentException if the email is invalid or the hash is blank
+     */
+    public void setCredentials(String email, String passwordHash) {
+        String normalizedEmail = normalizeEmail(email);
+
+        if (passwordHash == null || passwordHash.isBlank()) {
+            throw new IllegalArgumentException("Password hash is required.");
+        }
+
+        this.email = normalizedEmail;
+        this.passwordHash = passwordHash;
+    }
+
+    /**
+     * Runs a check against the stored password hash without exposing it.
+     *
+     * @param check test that receives the stored hash
+     * @return false when no credentials are stored, otherwise the check result
+     */
+    public boolean matchesPasswordHash(Predicate<String> check) {
+        return passwordHash != null && check.test(passwordHash);
+    }
+
+    /**
      * Trims and lowercases an account email for identity lookup.
      *
      * @throws IllegalArgumentException if the email is missing or malformed
@@ -117,3 +147,4 @@ public class User {
         this.displayName = displayName.trim();
     }
 }
+
