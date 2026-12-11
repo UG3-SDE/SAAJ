@@ -8,6 +8,7 @@ import edu.ukh.connect.model.User;
 import edu.ukh.connect.repository.AnnouncementRepository;
 import edu.ukh.connect.repository.ParticipantRepository;
 import edu.ukh.connect.repository.UserRepository;
+import edu.ukh.connect.security.AuthenticatedAccountResolver;
 import edu.ukh.connect.service.AdminService;
 import edu.ukh.connect.service.ClubService;
 import edu.ukh.connect.service.GroupService;
@@ -20,7 +21,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -49,6 +49,7 @@ public class AdminController {
     private final AnnouncementRepository announcementRepository;
     private final ParticipantRepository participantRepository;
     private final UserRepository userRepository;
+    private final AuthenticatedAccountResolver accountResolver;
 
     /** Read-only view model for a club row on the administrator dashboard. */
     public record AdminClubView(
@@ -84,14 +85,15 @@ public class AdminController {
             boolean archivable) {
     }
 
-    /** Creates an AdminController backed by admin, club, group, announcement, and user stores. */
+    /** Creates an admin controller with stored account and governance lookups. */
     public AdminController(
             AdminService adminService,
             ClubService clubService,
             GroupService groupService,
             AnnouncementRepository announcementRepository,
             ParticipantRepository participantRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            AuthenticatedAccountResolver accountResolver) {
         this.adminService = Objects.requireNonNull(adminService, "AdminService cannot be null.");
         this.clubService = Objects.requireNonNull(clubService, "ClubService cannot be null.");
         this.groupService = Objects.requireNonNull(groupService, "GroupService cannot be null.");
@@ -100,6 +102,7 @@ public class AdminController {
         this.participantRepository = Objects.requireNonNull(
                 participantRepository, "ParticipantRepository cannot be null.");
         this.userRepository = Objects.requireNonNull(userRepository, "UserRepository cannot be null.");
+        this.accountResolver = Objects.requireNonNull(accountResolver, "Account resolver cannot be null.");
     }
 
     /** Renders the administrator dashboard; rejects anonymous and non-admin callers with HTTP 403. */
@@ -295,7 +298,7 @@ public class AdminController {
     @ExceptionHandler(SecurityException.class)
     @ResponseStatus(HttpStatus.FORBIDDEN)
     public String handleForbidden(Principal principal, Model model) {
-        User currentUser = resolveAuthenticatedUser(principal).orElse(null);
+        User currentUser = accountResolver.resolveAdminRequestAccount(principal).orElse(null);
         model.addAttribute("currentUser", currentUser);
         return "admin-forbidden";
     }
@@ -311,30 +314,10 @@ public class AdminController {
     }
 
     private User requireAuthenticatedAdminUser(Principal principal) {
-        return resolveAuthenticatedUser(principal)
+        return accountResolver.resolveAdminRequestAccount(principal)
                 .filter(user -> adminService.isAdmin(user.getUserId()))
                 .orElseThrow(() -> new SecurityException(
                         "Administrator privileges are required for this action."));
-    }
-
-    private Optional<User> resolveAuthenticatedUser(Principal principal) {
-        if (principal == null || principal.getName() == null || principal.getName().isBlank()) {
-            return Optional.empty();
-        }
-        String principalName = principal.getName().trim();
-        if (principalName.chars().allMatch(Character::isDigit)) {
-            try {
-                long userId = Long.parseLong(principalName);
-                return userId >= Club.MIN_ID ? userRepository.findById(userId) : Optional.empty();
-            } catch (NumberFormatException ex) {
-                return Optional.empty();
-            }
-        }
-        try {
-            return userRepository.findByEmail(principalName);
-        } catch (IllegalArgumentException ex) {
-            return Optional.empty();
-        }
     }
 
     private List<User> findAllAccounts() {
