@@ -19,6 +19,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
@@ -176,6 +179,16 @@ class AdminControllerTest extends DatabaseTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Administrator Dashboard")))
                 .andExpect(content().string(containsString("Email Principal Admin")));
+
+        var authenticated = UsernamePasswordAuthenticationToken.authenticated(adminEmail, null, List.of());
+        mockMvc.perform(get("/admin").principal(authenticated))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Email Principal Admin")));
+
+        var anonymous = new AnonymousAuthenticationToken(
+                "test", adminEmail, AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS"));
+        mockMvc.perform(get("/admin").principal(anonymous))
+                .andExpect(status().isForbidden());
     }
 
     @Test
