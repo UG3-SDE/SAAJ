@@ -181,7 +181,7 @@ class MembershipIntegrityTest extends DatabaseTest {
     }
 
     @Test
-    void committedHidePreventsWaitingLeaderDelete() throws Exception {
+    void committedHideRetainsItsAuditWhenWaitingLeaderDeletes() throws Exception {
         Long admin = administrator();
         Long leader = student();
         Long clubId = club().getClubId();
@@ -189,19 +189,15 @@ class MembershipIntegrityTest extends DatabaseTest {
         Long announcementId = announcementService.publish(clubId, leader, "Notice", "Synthetic content")
                 .getAnnouncementId();
 
-        withContendingWrite(() -> assertTrue(admins.hideAnnouncement(admin, announcementId, "Moderation hold")),
-                () -> {
-                    IllegalStateException rejected = assertThrows(IllegalStateException.class,
-                            () -> announcementService.delete(clubId, announcementId, leader));
-                    assertEquals("This announcement is held by moderation.", rejected.getMessage());
-                });
+        withContendingWrite(() -> assertTrue(admins.hideAnnouncement(admin, announcementId, "Policy violation")),
+                () -> announcementService.delete(clubId, announcementId, leader));
 
-        assertTrue(announcements.existsById(announcementId));
-        assertTrue(admins.isAnnouncementHidden(announcementId));
+        assertFalse(announcements.existsById(announcementId));
+        assertFalse(admins.isAnnouncementHidden(announcementId));
         List<ModerationRecord> audit = announcementAudit(admin, announcementId);
         assertEquals(1, audit.size());
         assertEquals(admin, audit.getFirst().getAdminId());
-        assertEquals("Moderation hold", audit.getFirst().getReason());
+        assertEquals("Policy violation", audit.getFirst().getReason());
     }
 
     @Test

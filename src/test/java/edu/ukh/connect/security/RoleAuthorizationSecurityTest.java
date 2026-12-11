@@ -126,7 +126,7 @@ class RoleAuthorizationSecurityTest extends DatabaseTest {
     }
 
     @Test
-    void announcementMutationsAreRestrictedToAssignedClubLeaderAndRespectModerationHold() {
+    void announcementMutationsIncludingHiddenDeletionAreRestrictedToAssignedClubLeader() {
         Long adminId = createAdmin("Moderation Admin");
         Long leaderA = createStudent("Club A Leader");
         Long leaderB = createStudent("Club B Leader");
@@ -149,14 +149,16 @@ class RoleAuthorizationSecurityTest extends DatabaseTest {
                 clubA.getClubId(), leaderB, "Cross-club post", "Wrong club leader."));
         assertThrows(SecurityException.class, () -> announcementService.edit(
                 clubA.getClubId(), postA.getAnnouncementId(), leaderB, "Edited", "Cross-club edit."));
+        assertTrue(adminService.hideAnnouncement(adminId, postA.getAnnouncementId(), "Policy violation"));
         assertThrows(SecurityException.class, () -> announcementService.delete(
                 clubA.getClubId(), postA.getAnnouncementId(), leaderB));
         assertThrows(SecurityException.class, () -> announcementService.delete(
                 clubA.getClubId(), postA.getAnnouncementId(), memberA));
 
-        assertTrue(adminService.hideAnnouncement(adminId, postA.getAnnouncementId(), "Policy violation"));
-        assertThrows(IllegalStateException.class, () -> announcementService.delete(
-                clubA.getClubId(), postA.getAnnouncementId(), leaderA));
+        announcementService.delete(clubA.getClubId(), postA.getAnnouncementId(), leaderA);
+        entityManager.flush();
+        assertEquals(postA.getAnnouncementId(), adminService.getModerationLog(adminId).getFirst().getTargetId());
+        assertThrows(SecurityException.class, () -> adminService.getModerationLog(leaderA));
     }
 
     @Test
