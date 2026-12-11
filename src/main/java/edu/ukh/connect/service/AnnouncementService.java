@@ -4,7 +4,6 @@ import edu.ukh.connect.model.Announcement;
 import edu.ukh.connect.model.Club;
 import edu.ukh.connect.repository.AnnouncementRepository;
 import edu.ukh.connect.repository.ClubRepository;
-import edu.ukh.connect.repository.ModerationRepository;
 import java.util.List;
 import java.util.NoSuchElementException;
 import org.springframework.stereotype.Service;
@@ -15,14 +14,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class AnnouncementService {
     private final ClubRepository clubs;
     private final AnnouncementRepository announcements;
-    private final ModerationRepository moderation;
 
-    /** Creates the service with the club, announcement and moderation repositories. */
-    public AnnouncementService(ClubRepository clubs, AnnouncementRepository announcements,
-            ModerationRepository moderation) {
+    /** Creates the service with the club and announcement repositories. */
+    public AnnouncementService(ClubRepository clubs, AnnouncementRepository announcements) {
         this.clubs = clubs;
         this.announcements = announcements;
-        this.moderation = moderation;
     }
 
     /**
@@ -49,17 +45,14 @@ public class AnnouncementService {
     }
 
     /**
-     * Permanently deletes an ordinary announcement for an assigned leader of its active club.
-     * Rejects inaccessible clubs, missing or out-of-club targets, and announcements held by moderation.
+     * Permanently deletes an announcement for an assigned leader of its active club.
+     * Rejects inaccessible clubs and missing or out-of-club targets. Existing moderation history is retained.
      */
     @Transactional
     public void delete(Long clubId, Long announcementId, Long requesterId) {
         requireActiveClubLeader(clubId, requesterId);
         Announcement announcement = announcements.lockByAnnouncementIdAndClubId(announcementId, clubId)
                 .orElseThrow(() -> new NoSuchElementException("Announcement not found in this club."));
-        if (moderation.isHidden(announcementId)) {
-            throw new IllegalStateException("This announcement is held by moderation.");
-        }
         announcements.delete(announcement);
     }
 

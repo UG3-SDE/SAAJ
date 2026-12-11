@@ -7,6 +7,7 @@ import edu.ukh.connect.model.Student;
 import edu.ukh.connect.repository.AnnouncementRepository;
 import edu.ukh.connect.repository.ClubRepository;
 import edu.ukh.connect.repository.UserRepository;
+import edu.ukh.connect.service.AdminService.ModerationRecord;
 import java.util.List;
 import java.util.NoSuchElementException;
 import org.junit.jupiter.api.BeforeEach;
@@ -247,16 +248,28 @@ class AnnouncementServiceTest extends DatabaseTest {
     }
 
     @Test
-    void deletionPreservesTheModeratedAnnouncementAndAuditRecord() {
+    void leaderPermanentlyDeletesHiddenAnnouncementAndRetainsAudit() {
         Long announcementId = publishPractice();
         Long adminId = student("Test admin");
         sql.update("insert into administrators(user_id) values (?)", adminId);
         assertTrue(admins.hideAnnouncement(adminId, announcementId, "Test moderation"));
+        ModerationRecord original = admins.getModerationLog(adminId).getLast();
 
-        assertThrows(IllegalStateException.class, () -> service.delete(clubId, announcementId, leaderId));
-        assertOriginalPracticeContent(announcementId);
-        assertTrue(admins.isAnnouncementHidden(announcementId));
+        service.delete(clubId, announcementId, leaderId);
+
+        assertTrue(announcements.findById(announcementId).isEmpty());
+        assertFalse(admins.isAnnouncementHidden(announcementId));
         assertTrue(service.listVisibleForMember(clubId, memberId).isEmpty());
+        List<ModerationRecord> audit = admins.getModerationLog(adminId).stream()
+                .filter(record -> announcementId.equals(record.getTargetId()))
+                .toList();
+        assertEquals(1, audit.size());
+        ModerationRecord retained = audit.getFirst();
+        assertEquals(AdminService.ModerationAction.HIDE_ANNOUNCEMENT, retained.getAction());
+        assertEquals(announcementId, retained.getTargetId());
+        assertEquals(adminId, retained.getAdminId());
+        assertEquals("Test moderation", retained.getReason());
+        assertEquals(original.getTimestamp(), retained.getTimestamp());
     }
 
     @Test
