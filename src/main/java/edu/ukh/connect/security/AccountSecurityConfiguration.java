@@ -4,6 +4,7 @@ import edu.ukh.connect.service.AdminService;
 import edu.ukh.connect.service.AuthenticationService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -15,7 +16,7 @@ import org.springframework.security.web.context.RequestAttributeSecurityContextR
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 
-/** Configures authenticated browser sessions for account and admin pages. */
+/** Configures authenticated browser sessions for account, admin, and study-group pages. */
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
 public class AccountSecurityConfiguration {
@@ -39,12 +40,14 @@ public class AccountSecurityConfiguration {
     SecurityFilterChain accountSecurityFilterChain(HttpSecurity http, AuthenticationManager authenticationManager,
             SecurityContextRepository securityContexts, HttpSessionCsrfTokenRepository csrfTokens) throws Exception {
         return http
-                .securityMatcher("/", "/about", "/login", "/register", "/logout", "/admin", "/admin/**")
+                .securityMatcher("/", "/about", "/login", "/register", "/logout",
+                        "/admin", "/admin/**", "/groups", "/groups/**")
                 .authenticationManager(authenticationManager)
                 .securityContext(context -> context.securityContextRepository(securityContexts))
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfTokens))
                 .authorizeHttpRequests(requests -> requests
-                        .requestMatchers("/admin", "/admin/**").authenticated()
+                        .requestMatchers("/admin", "/admin/**", "/groups/new").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/groups", "/groups/**").authenticated()
                         .anyRequest().permitAll())
                 .formLogin(login -> login.loginPage("/login")
                         .usernameParameter("email")
