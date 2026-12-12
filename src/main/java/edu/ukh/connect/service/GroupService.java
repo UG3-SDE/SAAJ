@@ -3,6 +3,8 @@ package edu.ukh.connect.service;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import edu.ukh.connect.model.Group;
+import edu.ukh.connect.model.GroupDetails;
+import edu.ukh.connect.model.GroupDetails.RemovableParticipant;
 import edu.ukh.connect.model.GroupSummary;
 import edu.ukh.connect.repository.ClubRepository;
 import java.time.LocalDateTime;
@@ -10,6 +12,7 @@ import java.time.ZoneId;
 import edu.ukh.connect.repository.GroupRepository;
 import edu.ukh.connect.repository.GroupSummaryRepository;
 import edu.ukh.connect.repository.ParticipantRepository;
+import edu.ukh.connect.repository.ParticipantRepository.VisibleParticipant;
 import edu.ukh.connect.repository.UserRepository;
 import java.util.List;
 import java.util.Locale;
@@ -41,13 +44,19 @@ public class GroupService {
     /** Saves a group and organizer seat together; rejects invalid details or an ineligible organizer. */
     public Group createGroup(String courseTopic, LocalDateTime meetingDateTime,
             String venue, int maxCapacity, Long organizerId, Long clubId) {
+        return createGroup(courseTopic, meetingDateTime, venue, maxCapacity, organizerId, clubId, null);
+    }
+
+    /** Saves a group with an optional description and the organizer's first seat in one transaction. */
+    public Group createGroup(String courseTopic, LocalDateTime meetingDateTime,
+            String venue, int maxCapacity, Long organizerId, Long clubId, String description) {
         if (organizerId == null || organizerId <= 0 || !clubAllowsParticipation(organizerId, clubId)
                 || !users.lockStudentForReference(organizerId)) {
             throw new IllegalArgumentException("Invalid organizer or club membership.");
         }
         validateDetails(courseTopic, meetingDateTime, venue, maxCapacity);
         Group group = new Group(courseTopic, meetingDateTime, venue, maxCapacity,
-            organizerId, clubId);
+            organizerId, clubId, description);
         groups.saveAndFlush(group);
         participants.add(group.getId(), organizerId);
         return group;
@@ -103,6 +112,47 @@ public class GroupService {
                 .filter(g -> g.getCourseTopic().toLowerCase(Locale.ROOT).contains(term)
                         || g.getVenue().toLowerCase(Locale.ROOT).contains(term))
                 .toList();
+    }
+
+    /** Returns matching upcoming directory entries with no roster fields. */
+    @Transactional(readOnly = true)
+    public List<GroupSummary> searchUpcomingGroupSummaries(String keyword, Long clubId, boolean availableOnly) {
+        String term = keyword == null ? "" : keyword.trim();
+        return summaries.findUpcomingGroups(term, clubId, availableOnly, LocalDateTime.now(BAGHDAD));
+    }
+
+    /**
+     * Reads group detail for a trusted account ID or a guest. Archived groups are absent and roster access
+     * is checked by the repository against persisted organizer, participation, and administrator records.
+     */
+    @Transactional(readOnly = true)
+    public Optional<GroupDetails> getGroupDetails(Long groupId, Long viewerId) {
+        if (groupId == null || groupId <= 0) {
+            return Optional.empty();
+        }
+        Group group = groups.findById(groupId).orElse(null);
+        if (group == null) {
+            return Optional.empty();
+        }
+
+        LocalDateTime now = LocalDateTime.now(BAGHDAD);
+        GroupSummary summary = summaries.findGroupSummary(groupId).orElseThrow();
+        Group.GroupStatus status = group.getStatus(summary.participantCount(), now);
+        if (status == Group.GroupStatus.ARCHIVED) {
+            return Optional.empty();
+        }
+
+        List<VisibleParticipant> visible = viewerId == null || viewerId <= 0
+                ? List.of() : participants.findVisibleParticipants(groupId, viewerId, now);
+        List<String> roster = visible.stream().map(VisibleParticipant::name).toList();
+        List<RemovableParticipant> removableParticipants = visible.stream()
+                .filter(participant -> participant.removableId() != null)
+                .map(participant -> new RemovableParticipant(participant.removableId(), participant.name()))
+                .toList();
+        boolean organizer = group.getOrganizerId().equals(viewerId);
+        boolean participant = visible.stream().anyMatch(VisibleParticipant::viewer);
+        return Optional.of(new GroupDetails(group, summary.organizerName(), summary.participantCount(),
+                status, organizer, participant, roster, removableParticipants));
     }
 
     /** Outcome of a single attempt to reserve a study group seat. */
@@ -202,19 +252,47 @@ public class GroupService {
      */
     public boolean editGroup(Long groupId, Long requesterId, String courseTopic,
             LocalDateTime meetingDateTime, String venue, int maxCapacity, String description) {
+        EditOutcome outcome = applyGroupEdit(groupId, requesterId, courseTopic, meetingDateTime,
+                venue, maxCapacity, description);
+        if (outcome.error() != null) {
+            throw new IllegalArgumentException(outcome.error());
+        }
+        return outcome.result() == EditResult.UPDATED;
+    }
+
+    /** Outcome of a request to change an existing group's details. */
+    public enum EditResult {
+        UPDATED, GROUP_UNAVAILABLE, CAPACITY_BELOW_OCCUPANCY, INVALID_DETAILS
+    }
+
+    /** Edits under the group lock and returns a rejection reason for a form. */
+    public EditResult editGroupWithResult(Long groupId, Long requesterId, String courseTopic,
+            LocalDateTime meetingDateTime, String venue, int maxCapacity, String description) {
+        return applyGroupEdit(groupId, requesterId, courseTopic, meetingDateTime, venue, maxCapacity, description)
+                .result();
+    }
+
+    private EditOutcome applyGroupEdit(Long groupId, Long requesterId, String courseTopic,
+            LocalDateTime meetingDateTime, String venue, int maxCapacity, String description) {
         Group group = groupId == null ? null : groups.lockById(groupId).orElse(null);
-
         if (!canManage(group, requesterId)) {
-            return false;
+            return new EditOutcome(EditResult.GROUP_UNAVAILABLE, null);
         }
 
-        validateDetails(courseTopic, meetingDateTime, venue, maxCapacity);
-        int occupiedSeats = participants.count(groupId);
-        if (maxCapacity < occupiedSeats) {
-            throw new IllegalArgumentException("Capacity is below the participant count.");
+        try {
+            validateDetails(courseTopic, meetingDateTime, venue, maxCapacity);
+            int occupiedSeats = participants.count(groupId);
+            if (maxCapacity < occupiedSeats) {
+                return new EditOutcome(EditResult.CAPACITY_BELOW_OCCUPANCY, "Capacity is below the participant count.");
+            }
+            group.updateDetails(courseTopic, meetingDateTime, venue, maxCapacity, occupiedSeats, description);
+            return new EditOutcome(EditResult.UPDATED, null);
+        } catch (IllegalArgumentException invalidDetails) {
+            return new EditOutcome(EditResult.INVALID_DETAILS, invalidDetails.getMessage());
         }
-        group.updateDetails(courseTopic, meetingDateTime, venue, maxCapacity, occupiedSeats, description);
-        return true;
+    }
+
+    private record EditOutcome(EditResult result, String error) {
     }
 
     /** Cancels an active group and returns true, or returns false if the group is unavailable or the requester is not its organizer. */
