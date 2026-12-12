@@ -3,6 +3,7 @@ package edu.ukh.connect.controller;
 import edu.ukh.connect.model.Club;
 import edu.ukh.connect.service.ClubService;
 import edu.ukh.connect.service.GroupService;
+import java.security.Principal;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.stereotype.Controller;
@@ -30,7 +31,8 @@ public class HomeController {
      * Renders the landing page with live active club and upcoming study group counts.
      */
     @GetMapping("/")
-    public String home(Model model) {
+    public String home(Principal principal, Model model) {
+        model.addAttribute("signedIn", principal != null);
         List<Club> activeClubs = clubService.getActiveClubs();
         int upcomingGroupCount = groupService.searchGroups("").size();
 

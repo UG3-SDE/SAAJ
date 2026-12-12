@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create an account &mdash; UKH Connect</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body>
+<div th:replace="~{fragments/layout :: header}"></div>
+<main class="container account-page">
+    <h1>Create a student account</h1>
+    <p class="alert alert-error" role="alert" th:if="${registrationError != null}"
+       th:text="${registrationError}"></p>
+    <form class="stack-form" th:action="@{/register}" method="post">
+        <div class="field">
+            <label for="displayName">Display name</label>
+            <input id="displayName" name="displayName" type="text" autocomplete="name"
+                   th:value="${displayName}" required>
+        </div>
+        <div class="field">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" autocomplete="username" maxlength="254"
+                   th:value="${email}" required>
+        </div>
+        <div class="field">
+            <label for="password">Password (at least 8 characters)</label>
+            <input id="password" name="password" type="password" autocomplete="new-password"
+                   minlength="8" maxlength="128" required>
+        </div>
+        <div class="field">
+            <label for="department">Department</label>
+            <input id="department" name="department" type="text" th:value="${department}" required>
+        </div>
+        <div class="field">
+            <label for="yearOfStudy">Year of study</label>
+            <input id="yearOfStudy" name="yearOfStudy" type="number" min="1" th:value="${yearOfStudy}" required>
+        </div>
+        <div class="action-row">
+            <button class="btn btn-primary" type="submit">Create account</button>
+            <a th:href="@{/login}">Sign in</a>
+        </div>
+    </form>
+</main>
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>
