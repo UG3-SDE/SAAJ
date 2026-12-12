@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create a study group &mdash; UKH Connect</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body>
+<div th:replace="~{fragments/layout :: header}"></div>
+
+<main class="container">
+    <p class="breadcrumb"><a th:href="@{/groups}">Study Groups</a></p>
+    <section class="panel" aria-labelledby="create-group-heading">
+        <h1 id="create-group-heading">Create a study group</h1>
+        <p th:if="${groupError}" class="alert alert-error" role="alert" th:text="${groupError}"></p>
+
+        <form class="stack-form group-form" th:action="@{/groups}" method="post">
+            <div class="field">
+                <label for="courseTopic">Course or topic</label>
+                <input id="courseTopic" name="courseTopic" type="text" th:value="${form.courseTopic}" required>
+            </div>
+            <div class="field">
+                <label for="meetingDateTime">Meeting date and time (Asia/Baghdad)</label>
+                <input id="meetingDateTime" name="meetingDateTime" type="datetime-local"
+                       th:value="${form.meetingDateTime}" required>
+            </div>
+            <div class="field">
+                <label for="venue">Location</label>
+                <input id="venue" name="venue" type="text" th:value="${form.venue}" required>
+            </div>
+            <div class="field">
+                <label for="maxCapacity">Maximum seats (including you)</label>
+                <input id="maxCapacity" name="maxCapacity" type="number" min="2"
+                       th:value="${form.maxCapacity}" required>
+            </div>
+            <div class="field">
+                <label for="clubId">Club (optional)</label>
+                <select id="clubId" name="clubId">
+                    <option value="">No club</option>
+                    <option th:each="club : ${clubs}" th:value="${club.clubId}"
+                            th:selected="${form.clubId == club.clubId.toString()}"
+                            th:text="${club.name}">Club name</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="description">Description (optional)</label>
+                <textarea id="description" name="description" rows="4" th:text="${form.description}"></textarea>
+            </div>
+            <div class="action-row">
+                <button class="btn btn-primary" type="submit">Create group</button>
+                <a class="btn btn-secondary" th:href="@{/groups}">Cancel</a>
+            </div>
+        </form>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>
