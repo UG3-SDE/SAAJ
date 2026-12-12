@@ -60,7 +60,7 @@ Added `ClubRulesTest` (5 methods, 8 cases) for `Club` and `GroupModelTest` (3 me
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Focused local JUnit run (`ClubRulesTest`, `GroupModelTest` — 8 methods) | 13 | 13 | 13 | 0 | 0 | 0 | 0 |
 | US-04 / US-05 black-box test cases | 12 | 12 | 10 | 2 | 0 | 0 | 0 |
-| Full PostgreSQL suite (`mvn verify` via GitHub Actions CI) | Pending PR CI run | — | — | — | — | — | — |
+| Full PostgreSQL suite (`mvn verify` via GitHub Actions CI) | 179 | 179 | 179 | 0 | 0 | 0 | 0 |
 
 One critical web-authentication defect (`D-05-01`, GitHub Issue `#86`) accounts for both failed black-box cases (`BB-04-06` and `BB-05-03`) on baseline `be1bc4f`. Status is **open** on `be1bc4f` and targeted for closure in the `feature/club-auth-hardening` pull request (`Fixes #86`).
 
