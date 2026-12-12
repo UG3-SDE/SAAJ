@@ -17,22 +17,6 @@
     <div th:if="${successMessage}" class="alert alert-success" role="status" th:text="${successMessage}"></div>
     <div th:if="${errorMessage}" class="alert alert-error" role="alert" th:text="${errorMessage}"></div>
 
-    <section class="panel" th:if="${!#lists.isEmpty(students)}" aria-label="Active demo student">
-        <form class="inline-form" th:action="@{/clubs/session}" method="post">
-            <input type="hidden" name="redirectTo" th:value="@{/clubs/{id}(id=${club.clubId})}">
-            <label for="studentId"><strong>Viewing as student:</strong></label>
-            <select id="studentId" name="studentId">
-                <option th:each="student : ${students}"
-                        th:value="${student.userId}"
-                        th:selected="${currentStudent != null and currentStudent.userId == student.userId}"
-                        th:text="${student.displayName + ' (' + student.department + ', Year ' + student.yearOfStudy + ')'}">
-                    Demo Student
-                </option>
-            </select>
-            <button type="submit" class="btn btn-secondary">Switch Student</button>
-        </form>
-    </section>
-
     <section class="hero">
         <div class="badge-row">
             <span class="badge" th:text="${club.category}">Category</span>
@@ -43,6 +27,9 @@
         <p th:text="${club.description}">Club description</p>
         <p class="muted">
             Active members: <strong th:text="${club.memberCount}">0</strong>
+        </p>
+        <p class="muted" th:if="${currentStudent == null}">
+            Sign in with a student account to join this club.
         </p>
 
         <div class="action-row" th:if="${currentStudent != null}">
