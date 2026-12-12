@@ -20,7 +20,7 @@ public class PasswordHasher {
     private static final String ALGORITHM = "PBKDF2WithHmacSHA256";
     private static final String PREFIX = "pbkdf2_sha256";
     private static final String SEPARATOR = "$";
-    private static final int ITERATIONS = 210_000;
+    private static final int ITERATIONS = 600_000;
     private static final int MAX_ACCEPTED_ITERATIONS = 1_000_000;
     private static final int SALT_BYTES = 16;
     private static final int KEY_BITS = 256;
@@ -75,6 +75,9 @@ public class PasswordHasher {
 
             byte[] salt = Base64.getDecoder().decode(parts[2]);
             byte[] expected = Base64.getDecoder().decode(parts[3]);
+            if (salt.length != SALT_BYTES || expected.length != KEY_BITS / Byte.SIZE) {
+                return false;
+            }
             byte[] actual = derive(password, salt, iterations);
 
             return MessageDigest.isEqual(expected, actual);
