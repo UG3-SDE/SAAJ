@@ -71,6 +71,15 @@ public class Group {
         this.status = GroupStatus.OPEN;
     }
 
+    /** Creates an active study group with an optional description. */
+    public Group(String courseTopic, LocalDateTime meetingDateTime, String venue, int maxCapacity,
+            Long organizerId, Long clubId, String description) {
+        this(courseTopic, meetingDateTime, venue, maxCapacity, organizerId, clubId);
+        if (description != null) {
+            this.description = description.strip();
+        }
+    }
+
     public enum GroupStatus {
         OPEN,
         FULL,

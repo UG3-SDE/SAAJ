@@ -18,6 +18,12 @@
         </p>
         <div class="action-row">
             <a class="btn btn-primary" th:href="@{/clubs}">Browse Club Directory</a>
+            <a class="btn btn-secondary" th:href="@{/groups}">Browse Study Groups</a>
+            <a class="btn" th:unless="${signedIn}" th:href="@{/login}">Sign in</a>
+            <a class="btn" th:unless="${signedIn}" th:href="@{/register}">Create an account</a>
+            <form th:if="${signedIn}" th:action="@{/logout}" method="post">
+                <button class="btn" type="submit">Sign out</button>
+            </form>
         </div>
     </section>
 

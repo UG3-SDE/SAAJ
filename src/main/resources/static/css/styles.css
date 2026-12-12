@@ -221,6 +221,10 @@ main.container {
     gap: 0.85rem;
 }
 
+.account-page {
+    max-width: 34rem;
+}
+
 .stack-form {
     display: flex;
     flex-direction: column;
@@ -234,6 +238,10 @@ main.container {
     flex: 1 1 200px;
 }
 
+.account-page .field {
+    flex: 0 1 auto;
+}
+
 .field label {
     font-weight: 600;
     font-size: 0.9rem;
@@ -241,6 +249,9 @@ main.container {
 }
 
 input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
 input[type="search"],
 select,
 textarea {
@@ -374,3 +385,38 @@ textarea {
 }
 
 .data-table th { background-color: #eef2f6; color: var(--navy); }
+
+.group-form .field {
+    flex: 0 1 auto;
+}
+
+.group-form input[type="datetime-local"] {
+    width: 100%;
+    min-width: 0;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font: inherit;
+    color: var(--text);
+    background-color: var(--surface);
+}
+
+.group-facts {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0.3rem 0.85rem;
+    overflow-wrap: anywhere;
+}
+
+.group-facts dt {
+    font-weight: 600;
+}
+
+.group-facts dd {
+    margin: 0;
+}
+
+.group-description {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}

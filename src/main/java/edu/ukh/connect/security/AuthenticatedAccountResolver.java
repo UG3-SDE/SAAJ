@@ -24,7 +24,7 @@ public class AuthenticatedAccountResolver {
      * Returns empty for missing, anonymous, unauthenticated, invalid, unknown, or non-student identities.
      */
     public Optional<Long> resolveStudentId(Authentication authentication) {
-        return resolveSpringAccount(authentication)
+        return resolveAccount(authentication)
                 .filter(Student.class::isInstance)
                 .map(User::getUserId);
     }
@@ -35,7 +35,7 @@ public class AuthenticatedAccountResolver {
      */
     public Optional<User> resolveAdminRequestAccount(Principal principal) {
         if (principal instanceof Authentication authentication) {
-            return resolveSpringAccount(authentication);
+            return resolveAccount(authentication);
         }
         String name = principal == null ? null : principal.getName();
         if (name == null || name.isBlank()) {
@@ -53,7 +53,8 @@ public class AuthenticatedAccountResolver {
         return findByEmail(identity);
     }
 
-    private Optional<User> resolveSpringAccount(Authentication authentication) {
+    /** Resolves only a trusted Spring authentication to its stored account. */
+    public Optional<User> resolveAccount(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()
                 || authentication instanceof AnonymousAuthenticationToken) {
             return Optional.empty();

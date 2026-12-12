@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="|${details.group.courseTopic} — UKH Connect|">Study group &mdash; UKH Connect</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body>
+<div th:replace="~{fragments/layout :: header}"></div>
+
+<main class="container"
+      th:with="group=${details.group}, status=${details.status.name()}, active=${status == 'OPEN' or status == 'FULL'}">
+    <p class="breadcrumb"><a th:href="@{/groups}">Study Groups</a></p>
+    <p th:if="${groupMessage}" class="alert alert-success" role="status" th:text="${groupMessage}"></p>
+    <p th:if="${groupError}" class="alert alert-error" role="alert" th:text="${groupError}"></p>
+
+    <section class="hero">
+        <h1 th:text="${group.courseTopic}">Course or topic</h1>
+        <div class="badge-row" th:switch="${status}">
+            <span th:case="'OPEN'" class="badge">Open</span>
+            <span th:case="'FULL'" class="badge">Full</span>
+            <span th:case="'CANCELLED'" class="badge badge-archived">Cancelled</span>
+            <span th:case="'PAST'" class="badge">Past</span>
+            <span th:case="'ARCHIVED'" class="badge badge-archived">Archived</span>
+        </div>
+        <p th:unless="${#strings.isEmpty(group.description)}" class="group-description" th:text="${group.description}"></p>
+        <dl class="group-facts">
+            <dt>Meeting time</dt>
+            <dd><time th:datetime="${group.meetingDateTime}"
+                      th:text="${#temporals.format(group.meetingDateTime, 'dd MMM yyyy, HH:mm')}"></time>
+                <span class="muted">(Asia/Baghdad)</span></dd>
+            <dt>Location</dt>
+            <dd th:text="${group.venue}"></dd>
+            <dt>Organizer</dt>
+            <dd th:text="${details.organizerName}"></dd>
+            <dt>Seats filled</dt>
+            <dd th:text="|${details.participantCount}/${group.maxCapacity}|"></dd>
+            <th:block th:if="${club != null}">
+                <dt>Club</dt>
+                <dd th:text="${club.name}"></dd>
+            </th:block>
+        </dl>
+
+        <form th:if="${signedInStudent and !details.participant and !details.organizer and status == 'OPEN'}"
+              th:action="@{/groups/{id}/join(id=${group.id})}" method="post">
+            <button class="btn btn-primary" type="submit">Join group</button>
+        </form>
+        <a th:if="${!signedIn and status == 'OPEN'}" class="btn btn-primary" th:href="@{/login}">Sign in to join</a>
+        <details th:if="${signedInStudent and details.participant and !details.organizer and active}" class="details-box">
+            <summary>Leave group</summary>
+            <form th:action="@{/groups/{id}/leave(id=${group.id})}" method="post">
+                <p>Leaving releases your seat.</p>
+                <button class="btn btn-danger" type="submit">Confirm leave</button>
+            </form>
+        </details>
+    </section>
+
+    <section th:unless="${#lists.isEmpty(details.roster)}" class="panel" aria-labelledby="participant-heading">
+        <h2 id="participant-heading">Participants</h2>
+        <ul>
+            <li th:each="name : ${details.roster}" th:text="${name}">Participant name</li>
+        </ul>
+    </section>
+
+    <section th:if="${signedInStudent and details.organizer and active}" class="panel" aria-labelledby="organize-heading">
+        <h2 id="organize-heading">Manage study group</h2>
+        <div class="stack-list">
+            <details class="details-box">
+                <summary>Edit group details</summary>
+                <form class="stack-form group-form" th:action="@{/groups/{id}/edit(id=${group.id})}" method="post">
+                    <div class="field">
+                        <label for="courseTopic">Course or topic</label>
+                        <input id="courseTopic" name="courseTopic" type="text" th:value="${group.courseTopic}" required>
+                    </div>
+                    <div class="field">
+                        <label for="meetingDateTime">Meeting date and time (Asia/Baghdad)</label>
+                        <input id="meetingDateTime" name="meetingDateTime" type="datetime-local" step="1"
+                               th:value="|${#temporals.format(group.meetingDateTime, 'yyyy-MM-dd')}T${#temporals.format(group.meetingDateTime, 'HH:mm:ss')}|"
+                               required>
+                    </div>
+                    <div class="field">
+                        <label for="venue">Location</label>
+                        <input id="venue" name="venue" type="text" th:value="${group.venue}" required>
+                    </div>
+                    <div class="field">
+                        <label for="maxCapacity">Maximum seats (including you)</label>
+                        <input id="maxCapacity" name="maxCapacity" type="number" min="2"
+                               th:value="${group.maxCapacity}" required>
+                    </div>
+                    <div class="field">
+                        <label for="description">Description (optional)</label>
+                        <textarea id="description" name="description" rows="4" th:text="${group.description}"></textarea>
+                    </div>
+                    <div class="action-row">
+                        <button class="btn btn-primary" type="submit">Save changes</button>
+                    </div>
+                </form>
+            </details>
+
+            <details th:each="participant : ${details.removableParticipants}" class="details-box">
+                <summary th:text="|Remove ${participant.name}|">Remove participant</summary>
+                <form th:action="@{/groups/{id}/participants/{participantId}/remove(id=${group.id}, participantId=${participant.id})}"
+                      method="post">
+                    <p>This removes the participant and releases their seat.</p>
+                    <button class="btn btn-danger" type="submit">Confirm removal</button>
+                </form>
+            </details>
+
+            <details class="details-box">
+                <summary>Cancel group</summary>
+                <form th:action="@{/groups/{id}/cancel(id=${group.id})}" method="post">
+                    <p>Cancelled groups stop accepting new joins.</p>
+                    <button class="btn btn-danger" type="submit">Confirm cancellation</button>
+                </form>
+            </details>
+        </div>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>

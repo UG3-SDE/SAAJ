@@ -5,6 +5,7 @@ import edu.ukh.connect.model.User;
 import edu.ukh.connect.repository.UserRepository;
 import java.util.List;
 import java.util.Optional;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +25,8 @@ public class AuthenticationService {
     public static final int MAX_PASSWORD_LENGTH = 128;
 
     private static final String SIGN_IN_FAILED = "Invalid email or password.";
+    private static final String DUPLICATE_EMAIL = "That email is already registered.";
+    private static final String EMAIL_INDEX = "accounts_email";
     private static final String UNUSED_PASSWORD = "not-a-real-password";
 
     private final UserRepository users;
@@ -54,18 +57,22 @@ public class AuthenticationService {
         requireValidPassword(password);
         String normalizedEmail = User.normalizeEmail(email);
 
-        if (users.findByEmail(normalizedEmail).isPresent()) {
-            throw new IllegalArgumentException("That email is already registered.");
+        if (users.findByNormalizedEmail(normalizedEmail).isPresent()) {
+            throw new IllegalArgumentException(DUPLICATE_EMAIL);
         }
-
         Student student = new Student(displayName, department, yearOfStudy,
                 List.of(), List.of());
         student.setCredentials(normalizedEmail, hasher.hash(password));
 
         try {
             return users.saveAndFlush(student);
-        } catch (DataIntegrityViolationException duplicateEmail) {
-            throw new IllegalArgumentException("That email is already registered.");
+        } catch (DataIntegrityViolationException failure) {
+            // The unique index also catches competing signups after the initial lookup.
+            if (failure.getCause() instanceof ConstraintViolationException violation
+                    && EMAIL_INDEX.equals(violation.getConstraintName())) {
+                throw new IllegalArgumentException(DUPLICATE_EMAIL);
+            }
+            throw failure;
         }
     }
 
@@ -80,27 +87,31 @@ public class AuthenticationService {
      */
     @Transactional(readOnly = true)
     public User signIn(String email, String password) {
-        String attempt = password == null ? "" : password;
-        Optional<User> account = findAccount(email);
+        if (password == null || password.length() > MAX_PASSWORD_LENGTH) {
+            throw new SecurityException(SIGN_IN_FAILED);
+        }
 
+        Optional<User> account = findAccount(email).filter(User::hasStoredCredentials);
         if (account.isEmpty()) {
-            hasher.matches(attempt, unusedHash);
+            hasher.matches(password, unusedHash);
             throw new SecurityException(SIGN_IN_FAILED);
         }
 
-        if (!account.get().matchesPasswordHash(hash -> hasher.matches(attempt, hash))) {
+        User user = account.orElseThrow();
+        if (!user.matchesPasswordHash(hash -> hasher.matches(password, hash))) {
             throw new SecurityException(SIGN_IN_FAILED);
         }
-
-        return account.get();
+        return user;
     }
 
     private Optional<User> findAccount(String email) {
+        String normalizedEmail;
         try {
-            return users.findByEmail(email);
+            normalizedEmail = User.normalizeEmail(email);
         } catch (IllegalArgumentException invalidEmail) {
             return Optional.empty();
         }
+        return users.findByNormalizedEmail(normalizedEmail);
     }
 
     private static void requireValidPassword(String password) {

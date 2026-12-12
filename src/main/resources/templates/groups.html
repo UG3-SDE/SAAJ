@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Study Groups &mdash; UKH Connect</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body>
+<div th:replace="~{fragments/layout :: header}"></div>
+
+<main class="container">
+    <section class="hero">
+        <h1>Study Groups</h1>
+        <p class="muted">Meeting times are shown in Asia/Baghdad.</p>
+        <div class="action-row">
+            <a th:if="${signedInStudent}" class="btn btn-primary" th:href="@{/groups/new}">Create a study group</a>
+            <a th:unless="${signedIn}" class="btn btn-primary" th:href="@{/login}">Sign in to create a group</a>
+        </div>
+    </section>
+
+    <section class="panel" aria-label="Search and filter study groups">
+        <form class="filter-form" th:action="@{/groups}" method="get">
+            <div class="field">
+                <label for="keyword">Course or topic</label>
+                <input id="keyword" name="keyword" type="search" th:value="${keyword}">
+            </div>
+            <div class="field">
+                <label for="clubId">Club</label>
+                <select id="clubId" name="clubId">
+                    <option value="">All clubs</option>
+                    <option th:each="club : ${clubs}" th:value="${club.clubId}"
+                            th:selected="${clubId != null and clubId.toString() == club.clubId.toString()}"
+                            th:text="${club.name}">Club name</option>
+                </select>
+            </div>
+            <div class="action-row">
+                <label>
+                    <input name="availableOnly" type="checkbox" value="true" th:checked="${availableOnly}">
+                    Available seats only
+                </label>
+                <button class="btn btn-primary" type="submit">Search</button>
+                <a th:if="${!#strings.isEmpty(keyword) or clubId != null or availableOnly}"
+                   class="btn btn-secondary" th:href="@{/groups}">Reset filters</a>
+            </div>
+        </form>
+    </section>
+
+    <section th:if="${#lists.isEmpty(groups)}" class="empty-state" aria-labelledby="no-groups">
+        <h2 id="no-groups">No matching study groups</h2>
+    </section>
+
+    <section th:unless="${#lists.isEmpty(groups)}" class="card-grid" aria-label="Matching study groups">
+        <article th:each="group : ${groups}" class="card">
+            <h2>
+                <a class="card-link" th:href="@{/groups/{id}(id=${group.id})}"
+                   th:text="${group.courseTopic}">Course or topic</a>
+            </h2>
+            <p><time th:datetime="${group.meetingDateTime}"
+                     th:text="${#temporals.format(group.meetingDateTime, 'dd MMM yyyy, HH:mm')}"></time></p>
+            <p th:text="${group.venue}">Location</p>
+            <p class="muted">Organizer <strong th:text="${group.organizerName}"></strong></p>
+            <p class="muted">Seats filled <strong th:text="|${group.participantCount}/${group.maxCapacity}|"></strong></p>
+        </article>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>
