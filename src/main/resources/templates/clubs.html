@@ -15,26 +15,13 @@
         <p class="muted">
             Browse, search, and filter active UKH student clubs by category.
         </p>
+        <p class="muted" th:if="${currentStudent != null}">
+            Signed in as: <strong th:text="${currentStudent.displayName}">Student</strong>
+        </p>
     </section>
 
     <div th:if="${successMessage}" class="alert alert-success" role="status" th:text="${successMessage}"></div>
     <div th:if="${errorMessage}" class="alert alert-error" role="alert" th:text="${errorMessage}"></div>
-
-    <section class="panel" th:if="${!#lists.isEmpty(students)}" aria-label="Active demo student">
-        <form class="inline-form" th:action="@{/clubs/session}" method="post">
-            <input type="hidden" name="redirectTo" value="/clubs">
-            <label for="studentId"><strong>Viewing as student:</strong></label>
-            <select id="studentId" name="studentId">
-                <option th:each="student : ${students}"
-                        th:value="${student.userId}"
-                        th:selected="${currentStudent != null and currentStudent.userId == student.userId}"
-                        th:text="${student.displayName + ' (' + student.department + ', Year ' + student.yearOfStudy + ')'}">
-                    Demo Student
-                </option>
-            </select>
-            <button type="submit" class="btn btn-secondary">Switch Student</button>
-        </form>
-    </section>
 
     <section class="panel" aria-label="Search and filter clubs">
         <form class="filter-form" th:action="@{/clubs}" method="get">

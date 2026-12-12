@@ -1,7 +1,6 @@
 package edu.ukh.connect.security;
 
 import edu.ukh.connect.DatabaseTest;
-import edu.ukh.connect.controller.ClubController;
 import edu.ukh.connect.model.Club;
 import edu.ukh.connect.model.Student;
 import edu.ukh.connect.model.User;
@@ -9,16 +8,23 @@ import edu.ukh.connect.repository.ClubRepository;
 import edu.ukh.connect.repository.UserRepository;
 import edu.ukh.connect.service.AdminService;
 import jakarta.persistence.EntityManager;
+import java.security.Principal;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import static org.hamcrest.Matchers.anyOf;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -26,15 +32,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Verifies HTTP authorization, redirect safety, XSS escaping, SQLi resistance, and input boundaries.
+ * Verifies HTTP authorization, principal trust, XSS escaping, SQLi resistance, and input boundaries.
  */
 @AutoConfigureMockMvc
 @Transactional
 class WebAndInputSecurityTest extends DatabaseTest {
+
+    private static final String TEST_PASSWORD_HASH =
+            "pbkdf2$210000$syntheticSaltValue0000000000000000$syntheticHashValue0000000000000000";
 
     @Autowired
     private MockMvc mockMvc;
@@ -54,21 +62,21 @@ class WebAndInputSecurityTest extends DatabaseTest {
     @Autowired
     private EntityManager entityManager;
 
+    private record AuthenticatedAccount(Long id, String email, Authentication authentication) {
+    }
+
     @Test
     void directClubEditPostByNonLeaderReturnsForbiddenAndPreservesClub() throws Exception {
-        Long adminId = createAdmin("Web Security Admin");
-        Long leaderId = createStudent("Real Leader");
-        Long attackerId = createStudent("Unauthorized Student");
+        AuthenticatedAccount admin = createAdmin("Web Security Admin");
+        AuthenticatedAccount leader = createStudent("Real Leader");
+        AuthenticatedAccount attacker = createStudent("Unauthorized Student");
 
-        Club club = adminService.createClub(adminId, "Cloud Club", "Engineering", "Original description.");
-        adminService.assignClubLeader(adminId, club.getClubId(), leaderId);
+        Club club = adminService.createClub(admin.id(), "Cloud Club", "Engineering", "Original description.");
+        adminService.assignClubLeader(admin.id(), club.getClubId(), leader.id());
         entityManager.flush();
 
-        MockHttpSession attackerSession = new MockHttpSession();
-        attackerSession.setAttribute(ClubController.SESSION_STUDENT_ID, attackerId);
-
         mockMvc.perform(post("/clubs/{clubId}/edit", club.getClubId())
-                        .session(attackerSession)
+                        .principal(attacker.authentication())
                         .param("name", "Defaced Club")
                         .param("description", "Unauthorized overwrite"))
                 .andExpect(status().isForbidden());
@@ -80,73 +88,95 @@ class WebAndInputSecurityTest extends DatabaseTest {
 
     @Test
     void archivedClubReturnsNotFoundOnViewAndConflictOnEdit() throws Exception {
-        Long adminId = createAdmin("Archive Admin");
-        Long leaderId = createStudent("Archived Club Leader");
+        AuthenticatedAccount admin = createAdmin("Archive Admin");
+        AuthenticatedAccount leader = createStudent("Archived Club Leader");
 
-        Club club = adminService.createClub(adminId, "Legacy Club", "Movie", "Archived test club.");
-        adminService.assignClubLeader(adminId, club.getClubId(), leaderId);
-        assertTrue(adminService.archiveClub(adminId, club.getClubId()));
+        Club club = adminService.createClub(admin.id(), "Legacy Club", "Movie", "Archived test club.");
+        adminService.assignClubLeader(admin.id(), club.getClubId(), leader.id());
+        assertTrue(adminService.archiveClub(admin.id(), club.getClubId()));
         entityManager.flush();
 
-        MockHttpSession leaderSession = new MockHttpSession();
-        leaderSession.setAttribute(ClubController.SESSION_STUDENT_ID, leaderId);
-
-        mockMvc.perform(get("/clubs/{clubId}", club.getClubId()).session(leaderSession))
+        mockMvc.perform(get("/clubs/{clubId}", club.getClubId())
+                        .principal(leader.authentication()))
                 .andExpect(status().isNotFound());
 
         mockMvc.perform(post("/clubs/{clubId}/edit", club.getClubId())
-                        .session(leaderSession)
+                        .principal(leader.authentication())
                         .param("name", "Revived Club")
                         .param("description", "Should fail on archived club."))
                 .andExpect(status().isConflict());
     }
 
     @Test
-    void sessionSwitcherBlocksOpenRedirectsAndNonClubTargets() throws Exception {
-        Long studentId = createStudent("Redirect Tester");
+    void clubSessionSwitcherIsRemovedAndUntrustedIdentitiesCannotMutateClubs() throws Exception {
+        AuthenticatedAccount admin = createAdmin("Policy Admin");
+        AuthenticatedAccount leader = createStudent("Target Leader");
+        Club club = adminService.createClub(admin.id(), "Cyber Club", "Engineering", "Protected club.");
+        adminService.assignClubLeader(admin.id(), club.getClubId(), leader.id());
+        entityManager.flush();
 
         mockMvc.perform(post("/clubs/session")
-                        .param("studentId", studentId.toString())
-                        .param("redirectTo", "https://evil.example/phish"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/clubs"));
+                        .param("studentId", leader.id().toString())
+                        .param("redirectTo", "/clubs"))
+                .andExpect(status().is(anyOf(is(404), is(405))));
 
-        mockMvc.perform(post("/clubs/session")
-                        .param("studentId", studentId.toString())
-                        .param("redirectTo", "//evil.example/phish"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/clubs"));
+        MockHttpSession forgedSession = new MockHttpSession();
+        forgedSession.setAttribute("currentStudentId", leader.id());
 
-        mockMvc.perform(post("/clubs/session")
-                        .param("studentId", studentId.toString())
-                        .param("redirectTo", "/admin"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/clubs"));
+        mockMvc.perform(post("/clubs/{clubId}/join", club.getClubId()).session(forgedSession))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/clubs/{clubId}/leave", club.getClubId()).session(forgedSession))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/clubs/{clubId}/edit", club.getClubId())
+                        .session(forgedSession)
+                        .param("name", "Forged Session Edit")
+                        .param("description", "Must fail without trusted authentication"))
+                .andExpect(status().isForbidden());
+
+        Authentication anonymousToken = new AnonymousAuthenticationToken(
+                "anon-key", leader.email(), List.of(new SimpleGrantedAuthority("ROLE_ANONYMOUS")));
+        Authentication unauthenticatedToken = UsernamePasswordAuthenticationToken.unauthenticated(
+                leader.email(), null);
+        Principal plainPrincipal = () -> leader.email();
+
+        mockMvc.perform(post("/clubs/{clubId}/edit", club.getClubId())
+                        .principal(anonymousToken)
+                        .param("name", "Anon Edit").param("description", "Must fail"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/clubs/{clubId}/edit", club.getClubId())
+                        .principal(unauthenticatedToken)
+                        .param("name", "Unauth Edit").param("description", "Must fail"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/clubs/{clubId}/edit", club.getClubId())
+                        .principal(plainPrincipal)
+                        .param("name", "Plain Principal Edit").param("description", "Must fail"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/clubs/{clubId}/join", club.getClubId())
+                        .principal(admin.authentication()))
+                .andExpect(status().isForbidden());
     }
 
     @Test
     void clubDetailEscapesScriptTagsAndSearchResistsSqlInjectionPayloads() throws Exception {
-        Long adminId = createAdmin("XSS Admin");
-        Long studentId = createStudent("Viewer Student");
+        AuthenticatedAccount admin = createAdmin("XSS Admin");
+        AuthenticatedAccount student = createStudent("Viewer Student");
 
         String xssPayload = "<script>alert('xss')</script>";
         Club club = adminService.createClub(
-                adminId, "XSS Check Club", "Engineering", "Welcome " + xssPayload);
+                admin.id(), "XSS Check Club", "Engineering", "Welcome " + xssPayload);
         Club archivedClub = adminService.createClub(
-                adminId, "Hidden Archived Club", "Movie", "Must never leak.");
-        assertTrue(adminService.archiveClub(adminId, archivedClub.getClubId()));
+                admin.id(), "Hidden Archived Club", "Movie", "Must never leak.");
+        assertTrue(adminService.archiveClub(admin.id(), archivedClub.getClubId()));
         entityManager.flush();
 
-        MockHttpSession session = new MockHttpSession();
-        session.setAttribute(ClubController.SESSION_STUDENT_ID, studentId);
-
-        mockMvc.perform(get("/clubs/{clubId}", club.getClubId()).session(session))
+        mockMvc.perform(get("/clubs/{clubId}", club.getClubId())
+                        .principal(student.authentication()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("&lt;script&gt;alert(&#39;xss&#39;)&lt;/script&gt;")))
                 .andExpect(content().string(not(containsString(xssPayload))));
 
         mockMvc.perform(get("/clubs")
-                        .session(session)
+                        .principal(student.authentication())
                         .param("keyword", "' OR '1'='1' --"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("Hidden Archived Club"))));
@@ -154,10 +184,10 @@ class WebAndInputSecurityTest extends DatabaseTest {
 
     @Test
     void domainValidationRejectsOversizedInputsAndMalformedEmails() {
-        Long adminId = createAdmin("Boundary Admin");
-        Club club = adminService.createClub(adminId, "Valid Club", "Sports", "Valid description.");
-        Long studentId = createStudent("Boundary Student");
-        adminService.assignClubLeader(adminId, club.getClubId(), studentId);
+        AuthenticatedAccount admin = createAdmin("Boundary Admin");
+        Club club = adminService.createClub(admin.id(), "Valid Club", "Sports", "Valid description.");
+        AuthenticatedAccount student = createStudent("Boundary Student");
+        adminService.assignClubLeader(admin.id(), club.getClubId(), student.id());
         entityManager.flush();
 
         String oversizedName = "A".repeat(Club.MAX_NAME_LENGTH + 1);
@@ -167,28 +197,44 @@ class WebAndInputSecurityTest extends DatabaseTest {
         String oversizedEmail = "a".repeat(245) + "@ukh.edu.krd";
 
         assertThrows(IllegalArgumentException.class, () -> adminService.createClub(
-                adminId, oversizedName, "Sports", "Valid description."));
+                admin.id(), oversizedName, "Sports", "Valid description."));
         assertThrows(IllegalArgumentException.class, () -> adminService.createClub(
-                adminId, "Valid Club 2", oversizedCategory, "Valid description."));
+                admin.id(), "Valid Club 2", oversizedCategory, "Valid description."));
         assertThrows(IllegalArgumentException.class, () -> adminService.createClub(
-                adminId, "Valid Club 3", "Sports", oversizedDescription));
+                admin.id(), "Valid Club 3", "Sports", oversizedDescription));
         assertThrows(IllegalArgumentException.class, () -> adminService.hideAnnouncement(
-                adminId, 1L, oversizedReason));
+                admin.id(), 1L, oversizedReason));
         assertThrows(IllegalArgumentException.class, () -> adminService.hideAnnouncement(
-                adminId, 1L, "   "));
+                admin.id(), 1L, "   "));
         assertThrows(IllegalArgumentException.class, () -> User.normalizeEmail("not-an-email"));
         assertThrows(IllegalArgumentException.class, () -> User.normalizeEmail(oversizedEmail));
     }
 
-    private Long createAdmin(String displayName) {
+    private AuthenticatedAccount createAdmin(String displayName) {
         User admin = userRepository.saveAndFlush(new User(displayName));
+        String email = "web.admin." + admin.getUserId() + "@ukh.edu.krd";
         jdbcTemplate.update("insert into administrators(user_id) values (?)", admin.getUserId());
-        return admin.getUserId();
+        jdbcTemplate.update("update accounts set email = ?, password_hash = ? where user_id = ?",
+                email, TEST_PASSWORD_HASH, admin.getUserId());
+        entityManager.flush();
+        entityManager.clear();
+        return new AuthenticatedAccount(
+                admin.getUserId(),
+                email,
+                UsernamePasswordAuthenticationToken.authenticated(email, null, List.of()));
     }
 
-    private Long createStudent(String displayName) {
+    private AuthenticatedAccount createStudent(String displayName) {
         Student student = userRepository.saveAndFlush(
                 new Student(displayName, "Engineering", 2, List.of("CSE301"), List.of("Web")));
-        return student.getUserId();
+        String email = "web.student." + student.getUserId() + "@ukh.edu.krd";
+        jdbcTemplate.update("update accounts set email = ?, password_hash = ? where user_id = ?",
+                email, TEST_PASSWORD_HASH, student.getUserId());
+        entityManager.flush();
+        entityManager.clear();
+        return new AuthenticatedAccount(
+                student.getUserId(),
+                email,
+                UsernamePasswordAuthenticationToken.authenticated(email, null, List.of()));
     }
 }
