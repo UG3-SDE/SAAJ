@@ -27,6 +27,7 @@ public class DashboardController {
     public String viewDashboard(Authentication authentication, Model model) {
         Long studentId = accounts.resolveStudentId(authentication)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Student sign-in is required."));
+        model.addAttribute("studentId", studentId);
         model.addAttribute("announcements", dashboard.getClubFeed(studentId).announcements());
         return "dashboard";
     }

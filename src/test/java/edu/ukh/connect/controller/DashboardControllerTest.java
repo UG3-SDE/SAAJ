@@ -59,6 +59,20 @@ class DashboardControllerTest extends DatabaseTest {
     }
 
     @Test
+    void dashboardLinksToTheSignedInStudentsOwnEditForm() throws Exception {
+        TestStudent student = registerAndSignIn("Profile Link Student");
+        String profilePath = "/students/" + student.id();
+
+        mockMvc.perform(get("/dashboard").session(student.session()).param("studentId", "0"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"" + profilePath + "\">My Profile</a>")));
+        mockMvc.perform(get(profilePath).session(student.session()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<h1>Profile Link Student</h1>")))
+                .andExpect(content().string(containsString("Save Profile")));
+    }
+
+    @Test
     void publishedAnnouncementReachesTheMembersDashboardAndStaysHiddenFromANonmember() throws Exception {
         TestStudent leader = registerAndSignIn("Dashboard Club Leader");
         TestStudent member = registerAndSignIn("Dashboard Club Member");
