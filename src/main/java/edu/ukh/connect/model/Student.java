@@ -11,6 +11,7 @@ import jakarta.persistence.Table;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.hibernate.annotations.DynamicUpdate;
 
 /**
  * Represents a student registered on UKH Connect.
@@ -18,6 +19,7 @@ import java.util.List;
  * Extends User and stores student-specific profile information.
  */
 @Entity
+@DynamicUpdate
 @Table(name = "students")
 public class Student extends User {
 

@@ -89,6 +89,14 @@ Open **[http://localhost:8080](http://localhost:8080)** (or run the packaged JAR
 
 > **Migrations & Fixtures:** Flyway applies schema migrations automatically and Hibernate validates mappings. The `dev` and `test` profiles also seed synthetic campus fixtures (`db/demo/`) once per schema in `Asia/Baghdad`. Integration tests create and clean up isolated schemas in `ukh_test` automatically; remote connections require `sslmode=verify-full`.
 
+### Password recovery email
+
+Set `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, and `SPRING_MAIL_PASSWORD` for your SMTP provider. Keep provider credentials in the deployment environment. Set `UKH_RECOVERY_FROM` to the provider's verified sender address and `UKH_RECOVERY_PUBLIC_BASE_URL` to the public app origin, such as `https://ukh.example.org`.
+
+SMTP defaults to authenticated STARTTLS. For a provider that uses implicit TLS on port 465, set `UKH_SMTP_SSL=true` and `UKH_SMTP_STARTTLS=false`. A local SMTP catcher can use `UKH_SMTP_AUTH=false` and `UKH_SMTP_STARTTLS=false` with `http://localhost:8080` as the app origin. Leaving the recovery settings unset lets local development start without SMTP.
+
+**Forgot password?** sends a single-use link to the account's registered address. Links expire after 20 minutes and a successful reset ends existing sign-in sessions.
+
 ---
 
 ## 👥 Team SAAJ
