@@ -95,6 +95,26 @@
                     <span th:text="${#temporals.format(announcement.createdAt, 'yyyy-MM-dd HH:mm')}">2026-12-09 18:00</span>
                     (Asia/Baghdad)
                 </p>
+                <details th:if="${isLeader}">
+                    <summary>Edit announcement</summary>
+                    <form class="stack-form"
+                          th:action="@{/clubs/{clubId}/announcements/{announcementId}/edit(clubId=${club.clubId},announcementId=${announcement.announcementId})}"
+                          method="post">
+                        <div class="field">
+                            <label th:for="|editAnnouncementTitle-${announcement.announcementId}|">Announcement title</label>
+                            <input th:id="|editAnnouncementTitle-${announcement.announcementId}|"
+                                   type="text" name="title" th:value="${announcement.title}" required>
+                        </div>
+                        <div class="field">
+                            <label th:for="|editAnnouncementBody-${announcement.announcementId}|">Announcement body</label>
+                            <textarea th:id="|editAnnouncementBody-${announcement.announcementId}|"
+                                      name="body" rows="4" th:text="${announcement.body}" required></textarea>
+                        </div>
+                        <div class="action-row">
+                            <button type="submit" class="btn btn-primary">Save Announcement</button>
+                        </div>
+                    </form>
+                </details>
             </article>
         </div>
     </section>

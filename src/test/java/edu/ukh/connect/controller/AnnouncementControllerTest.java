@@ -1,6 +1,7 @@
 package edu.ukh.connect.controller;
 
 import edu.ukh.connect.DatabaseTest;
+import edu.ukh.connect.model.Announcement;
 import edu.ukh.connect.model.Student;
 import edu.ukh.connect.repository.AnnouncementRepository;
 import edu.ukh.connect.service.AdminService;
@@ -27,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Verifies the US-06 publish form, club scope, and visibility in the club feed. */
+/** Verifies the US-06 publish and edit forms, club scope, and visibility in the club feed. */
 @AutoConfigureMockMvc
 class AnnouncementControllerTest extends DatabaseTest {
 
@@ -129,6 +130,80 @@ class AnnouncementControllerTest extends DatabaseTest {
                         .param("title", TITLE).param("body", BODY))
                 .andExpect(status().isForbidden());
         assertEquals(countBeforeAttempt, announcements.count());
+    }
+
+    @Test
+    void assignedLeaderEditsFromClubPageAndMembersSeeTheUpdatedContent() throws Exception {
+        Long announcementId = announcements.saveAndFlush(new Announcement(clubId, TITLE, BODY)).getAnnouncementId();
+        String editPath = publishPath() + "/" + announcementId + "/edit";
+
+        mockMvc.perform(get(clubPath()).with(user(leader.email()).roles("STUDENT")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("action=\"" + editPath + "\"")))
+                .andExpect(content().string(containsString("value=\"" + TITLE + "\"")))
+                .andExpect(content().string(containsString(BODY + "</textarea>")));
+
+        mockMvc.perform(post(editPath).with(user(leader.email()).roles("STUDENT")).with(csrf())
+                        .param("title", "Workshop moved").param("body", "Meet in Lab 2 instead."))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(clubPath()))
+                .andExpect(flash().attribute("successMessage", "Announcement updated."));
+
+        Announcement edited = announcements.findById(announcementId).orElseThrow();
+        assertEquals(clubId, edited.getClubId());
+        assertEquals("Workshop moved", edited.getTitle());
+        assertEquals("Meet in Lab 2 instead.", edited.getBody());
+        mockMvc.perform(get(clubPath()).with(user(member.email()).roles("STUDENT")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(edited.getTitle())))
+                .andExpect(content().string(containsString(edited.getBody())))
+                .andExpect(content().string(not(containsString("Edit announcement"))))
+                .andExpect(content().string(not(containsString(TITLE))));
+    }
+
+    @Test
+    void rejectsEditingByANonleaderOrWithAnAnnouncementFromAnotherClub() throws Exception {
+        Long announcementId = announcements.saveAndFlush(new Announcement(clubId, TITLE, BODY)).getAnnouncementId();
+        mockMvc.perform(post(publishPath() + "/" + announcementId + "/edit")
+                        .with(user(member.email()).roles("STUDENT")).with(csrf())
+                        .param("title", "Changed title").param("body", "Changed body"))
+                .andExpect(status().isForbidden());
+        assertEquals(TITLE, announcements.findById(announcementId).orElseThrow().getTitle());
+
+        Long otherClubId = adminService.createClub(adminId, "Other Editing Club", "Movie", "Film reviews")
+                .getClubId();
+        Long otherAnnouncementId = announcements.saveAndFlush(new Announcement(otherClubId, TITLE, BODY))
+                .getAnnouncementId();
+        mockMvc.perform(post(publishPath() + "/" + otherAnnouncementId + "/edit")
+                        .with(user(leader.email()).roles("STUDENT")).with(csrf())
+                        .param("title", "Changed title").param("body", "Changed body"))
+                .andExpect(status().isNotFound());
+        assertEquals(TITLE, announcements.findById(otherAnnouncementId).orElseThrow().getTitle());
+    }
+
+    @Test
+    void blankEditShowsValidationFeedbackAndPreservesBothFields() throws Exception {
+        Long announcementId = announcements.saveAndFlush(new Announcement(clubId, TITLE, BODY)).getAnnouncementId();
+        mockMvc.perform(post(publishPath() + "/" + announcementId + "/edit")
+                        .with(user(leader.email()).roles("STUDENT")).with(csrf())
+                        .param("title", "Changed title").param("body", " "))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(clubPath()))
+                .andExpect(flash().attribute("errorMessage", "Title and body cannot be empty."));
+
+        Announcement original = announcements.findById(announcementId).orElseThrow();
+        assertEquals(TITLE, original.getTitle());
+        assertEquals(BODY, original.getBody());
+    }
+
+    @Test
+    void editingRequiresCsrfEvenForTheAssignedLeader() throws Exception {
+        Long announcementId = announcements.saveAndFlush(new Announcement(clubId, TITLE, BODY)).getAnnouncementId();
+        mockMvc.perform(post(publishPath() + "/" + announcementId + "/edit")
+                        .with(user(leader.email()).roles("STUDENT"))
+                        .param("title", "Changed title").param("body", "Changed body"))
+                .andExpect(status().isForbidden());
+        assertEquals(TITLE, announcements.findById(announcementId).orElseThrow().getTitle());
     }
 
     private TestStudent registerStudent(String name) {
