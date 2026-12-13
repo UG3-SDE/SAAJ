@@ -39,6 +39,7 @@
             <form th:if="${isMember}" th:action="@{/clubs/{id}/leave(id=${club.clubId})}" method="post">
                 <button type="submit" class="btn btn-danger">Leave Club</button>
             </form>
+            <a class="btn btn-secondary" th:href="@{/dashboard}">Your Dashboard</a>
         </div>
     </section>
 
