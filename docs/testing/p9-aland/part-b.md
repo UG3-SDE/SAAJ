@@ -83,6 +83,12 @@ On official main `97c2b23`, Chromium 141 exercised the packaged application with
 
 The three targeted club test classes passed 15 tests. The full Java 21 Maven verification passed 225. Both runs used isolated PostgreSQL and had zero failures, errors or skips. The browser sample covers one local run. Duplicate joins, archived clubs and leader edit were outside this browser retest.
 
+## Signed-in club editing retest (US-05 AC1 and AC2)
+
+On official main `97c2b23`, Chromium 141 exercised a fresh disposable PostgreSQL database with synthetic students. An assigned Engineering Club leader saved a new description. It was visible after reload and matched the stored PostgreSQL value. One loopback Save-to-display sample took 143.2 ms.
+
+An ordinary student and a leader assigned only to the Movie Club each received HTTP 403 when submitting a club edit with a valid CSRF token. Neither saw edit controls, and the Engineering Club description stayed unchanged. The previous 15 targeted club tests and 225 full Maven passes apply to the same application source.
+
 ## Capture the Part B screenshot
 
 1. Open a terminal at the repository root and use `mvn -version` to confirm Java 21. Configure the dedicated PostgreSQL test database as described in the repository README. Enter the test password privately.
