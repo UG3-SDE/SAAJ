@@ -9,7 +9,7 @@
 [![Java 21](https://img.shields.io/badge/Java-21-0b1a36?style=flat-square&logo=openjdk&logoColor=white)](https://adoptium.net/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-Layered%20MVC-1b376b?style=flat-square&logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
 [![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16%20%2B%20Flyway-2563eb?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
-[![Thymeleaf](https://img.shields.io/badge/UI-Thymeleaf-005f0f?style=flat-square&logo=thymeleaf&logoColor=white)](https://www.thymeleaf.org/)
+[![React & TypeScript](https://img.shields.io/badge/UI-React%20%2B%20TypeScript-005f0f?style=flat-square&logo=react&logoColor=white)](https://react.dev/)
 
 </div>
 
@@ -57,6 +57,7 @@ UKH Connect follows a clean layered MVC architecture under `src/main/java/edu/uk
 
 ### Prerequisites
 - **JDK 21** & **Maven 3.6.3+** (`mvn -version`)
+- **Node.js 24+** & **npm** (`node -v`, `npm -v`)
 - **PostgreSQL 16** with `createuser`, `createdb`, and `psql`
 
 ### 1. Create Local Databases & Roles
@@ -81,9 +82,13 @@ $env:UKH_TEST_DB_APPROVED_ENDPOINT = 'localhost:5432'
 $env:UKH_TEST_DB_USER = 'ukh_test_runner'
 $env:UKH_TEST_DB_PASSWORD = Read-Host 'Test role password' -MaskInput
 
+npm --prefix frontend ci --no-audit --no-fund
+npm --prefix frontend run build
 mvn clean verify
 mvn spring-boot:run "-Dspring-boot.run.profiles=dev"
 ```
+
+> **UI Mode:** The app serves the React SPA by default (`ukh.ui.mode=spa`). To serve the legacy Thymeleaf views, run with `-Dukh.ui.mode=thymeleaf`.
 
 Open **[http://localhost:8080](http://localhost:8080)** (or run the packaged JAR with `java -jar target/ukh-connect-0.1.0-SNAPSHOT.jar --spring.profiles.active=dev`).
 
