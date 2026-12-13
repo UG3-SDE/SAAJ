@@ -18,7 +18,7 @@ import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 
-/** Configures authenticated browser sessions for account, admin, club, and study-group pages. */
+/** Configures authenticated browser sessions for account, dashboard, admin, club, and study-group pages. */
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
 public class AccountSecurityConfiguration {
@@ -45,13 +45,13 @@ public class AccountSecurityConfiguration {
         return http
                 .securityMatcher("/", "/about", "/login", "/register", "/logout",
                         "/forgot-password", "/update-password", "/admin", "/admin/**", "/clubs", "/clubs/**",
-                        "/groups", "/groups/**")
+                        "/groups", "/groups/**", "/dashboard")
                 .authenticationManager(authenticationManager)
                 .securityContext(context -> context.securityContextRepository(securityContexts))
                 .addFilterAfter(new AccountSessionFilter(users, securityContexts), SecurityContextHolderFilter.class)
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfTokens))
                 .authorizeHttpRequests(requests -> requests
-                        .requestMatchers("/admin", "/admin/**", "/groups/new").authenticated()
+                        .requestMatchers("/admin", "/admin/**", "/groups/new", "/dashboard").authenticated()
                         .requestMatchers(HttpMethod.POST, "/clubs/**", "/groups", "/groups/**").authenticated()
                         .anyRequest().permitAll())
                 .formLogin(login -> login.loginPage("/login")

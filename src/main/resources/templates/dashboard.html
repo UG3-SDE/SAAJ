@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard &mdash; UKH Connect</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body>
+<div th:replace="~{fragments/layout :: header}"></div>
+
+<main class="container">
+    <h1>Dashboard</h1>
+    <section class="panel" aria-labelledby="club-announcements-heading">
+        <h2 id="club-announcements-heading">Club Announcements</h2>
+        <div class="empty-state" th:if="${#lists.isEmpty(announcements)}">
+            <p>No announcements from your clubs yet.</p>
+            <a class="btn btn-secondary" th:href="@{/clubs}">Browse Clubs</a>
+        </div>
+        <div class="stack-list" th:unless="${#lists.isEmpty(announcements)}">
+            <article class="list-item" th:each="announcement : ${announcements}">
+                <h3 th:text="${announcement.title}">Announcement title</h3>
+                <p th:text="${announcement.body}">Announcement body</p>
+                <p class="muted">
+                    Posted:
+                    <span th:text="${#temporals.format(announcement.createdAt, 'yyyy-MM-dd HH:mm')}">2026-12-13 13:00</span>
+                    (Asia/Baghdad)
+                </p>
+            </article>
+        </div>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>
