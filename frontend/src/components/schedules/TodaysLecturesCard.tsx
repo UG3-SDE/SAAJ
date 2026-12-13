@@ -347,7 +347,7 @@ export default function TodaysLecturesCard({ userId, nowMs }: TodaysLecturesCard
               : cohortLabel
                 ? `Saved section fallback (${cohortLabel}) · Add courses in Profile for personalized matching · `
                 : ''}
-            All times in Erbil (Asia/Baghdad)
+            All times in Erbil local time
           </p>
           <div>
             {todayLectures.map((s) => {

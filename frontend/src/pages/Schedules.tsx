@@ -739,7 +739,7 @@ export default function Schedules() {
             </span>
           </div>
           <p className="mt-1 text-sm text-slate-600">
-            All times in Erbil (Asia/Baghdad, UTC+03:00) · Unrestricted access to all 10 UKH
+            All times in Erbil local time · Unrestricted access to all 10 UKH
             departments.
           </p>
         </div>

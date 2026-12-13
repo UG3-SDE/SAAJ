@@ -597,7 +597,7 @@ export default function PlanStudyGroupModal({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-navy-900">
                   <CalendarClock size={14} className="text-brand-600" />
-                  2. Timetable-Based Free Slots (Asia/Baghdad)
+                  2. Timetable-Based Free Slots
                 </p>
                 <span className="text-[11px] text-slate-500">
                   {!major && level
@@ -692,7 +692,7 @@ export default function PlanStudyGroupModal({
             <div className="grid gap-4 sm:grid-cols-2">
               <Field
                 id="plan-meetingAt"
-                label="Meeting Date & Time (Asia/Baghdad)"
+                label="Meeting Date & Time"
                 error={errors.meetingAt}
               >
                 <input

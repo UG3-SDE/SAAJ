@@ -188,7 +188,7 @@ export default function Dashboard() {
                 </div>
               ) : (
                 <>
-                  <p className="mt-3 text-xs text-slate-600">All times in Erbil (Asia/Baghdad)</p>
+                  <p className="mt-3 text-xs text-slate-600">All times in Erbil local time</p>
                   <ul>
                     {upcoming.map((g) => {
                       const meeting = new Date(g.meeting_at)
@@ -226,7 +226,7 @@ export default function Dashboard() {
                                   timeZone: TIMEZONE,
                                 })}
                               </span>{' '}
-                              (Asia/Baghdad) · {g.location}
+                              · {g.location}
                             </p>
                           </div>
                           <GroupJoinLeaveButton group={g} onChanged={loadDashboard} />

@@ -288,7 +288,7 @@ export default function StudyGroupDetail() {
                     <input id="edit-location" name="location" defaultValue={group.location} className={inputCls} required />
                   </Field>
                 </div>
-                <Field id="edit-meeting" label="Meeting Time in Asia/Baghdad (Leave blank to keep existing)">
+                <Field id="edit-meeting" label="Meeting Date & Time (Leave blank to keep existing)">
                   <input
                     id="edit-meeting"
                     name="meetingAt"

@@ -152,7 +152,7 @@ export default function EventDetailsModal({
             <div className="flex items-start gap-2.5">
               <Clock size={16} className="mt-0.5 shrink-0 text-slate-400" />
               <div>
-                <dt className="text-xs font-medium text-slate-500">Time (Asia/Baghdad)</dt>
+                <dt className="text-xs font-medium text-slate-500">Time</dt>
                 <dd className="font-medium text-navy-950">{timeText}</dd>
               </div>
             </div>

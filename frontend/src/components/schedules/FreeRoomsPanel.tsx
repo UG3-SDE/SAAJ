@@ -115,7 +115,7 @@ export default function FreeRoomsPanel({ onPlanInRoom }: FreeRoomsPanelProps) {
 
           <div>
             <label htmlFor="free-room-time" className="block text-xs font-semibold text-slate-700">
-              Time (Asia/Baghdad)
+              Time
             </label>
             <div className="flex items-center gap-2">
               <input

@@ -299,7 +299,7 @@ export default function MyDay({ userId, nowMs }: MyDayProps) {
                 <h3 className="text-xs font-bold uppercase tracking-[.12em] text-slate-500">
                   Today&apos;s timeline
                 </h3>
-                <span className="text-[11px] text-slate-500">Asia/Baghdad</span>
+                <span className="text-[11px] text-slate-500">Erbil time</span>
               </div>
               <DailyTimeline
                 events={todayEvents}

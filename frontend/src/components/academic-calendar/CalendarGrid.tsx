@@ -207,7 +207,7 @@ export default function CalendarGrid({
               {formatBaghdadLongDate(anchorDateIso)}
             </h3>
             <p className="text-xs text-slate-500">
-              {dayEvents.length} {dayEvents.length === 1 ? 'activity' : 'activities'} · Asia/Baghdad
+              {dayEvents.length} {dayEvents.length === 1 ? 'activity' : 'activities'}
             </p>
           </div>
           {isHoliday && (
@@ -391,41 +391,44 @@ export default function CalendarGrid({
                   <button
                     type="button"
                     onClick={() => onSelectDay(dateIso)}
-                    className={`flex min-h-[44px] w-full cursor-pointer items-center justify-between border-b border-slate-200/80 px-4 py-2.5 text-left transition ${
+                    className={`flex min-h-[48px] w-full cursor-pointer items-center justify-between border-b border-slate-200/80 px-4 py-2.5 text-left transition ${
                       isToday
-                        ? 'bg-navy-950 text-white hover:bg-navy-900'
-                        : 'bg-white/40 text-navy-950 hover:bg-white/70'
+                        ? 'border-l-[3px] border-l-brand-600 bg-brand-50/55 text-navy-950 hover:bg-brand-50/85'
+                        : 'bg-slate-50/70 text-navy-950 hover:bg-white/80'
                     }`}
                   >
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold">
-                        {hdr.weekdayShort}, {hdr.dayNum}
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold tabular-nums ${
+                          isToday
+                            ? 'bg-navy-950 text-white shadow-xs ring-2 ring-brand-500/20'
+                            : 'bg-white text-navy-950 ring-1 ring-slate-200/90'
+                        }`}
+                      >
+                        {hdr.dayNum}
                       </span>
-                      {isToday && (
-                        <span className="rounded-full bg-sky-400/20 px-2 py-0.5 text-[10px] font-bold text-sky-200">
-                          Today
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-sm font-semibold text-navy-950">
+                          {hdr.weekdayShort}
                         </span>
-                      )}
-                      {isHoliday && (
-                        <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold text-sky-900">
-                          Holiday
-                        </span>
-                      )}
-                      {isFriday && !isHoliday && (
-                        <span
-                          className={`text-[11px] font-medium ${
-                            isToday ? 'text-slate-300' : 'text-slate-500'
-                          }`}
-                        >
-                          No lectures
-                        </span>
-                      )}
+                        {isToday && (
+                          <span className="rounded-full bg-brand-100 px-2 py-0.5 text-[10px] font-semibold text-brand-800">
+                            Today
+                          </span>
+                        )}
+                        {isHoliday && (
+                          <span className="rounded-full border border-amber-200/80 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+                            Holiday
+                          </span>
+                        )}
+                        {isFriday && !isHoliday && (
+                          <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                            Off day
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <span
-                      className={`text-xs font-medium ${
-                        isToday ? 'text-sky-200' : 'text-slate-500'
-                      }`}
-                    >
+                    <span className="font-mono text-xs font-medium tabular-nums text-slate-500">
                       {dayEvents.length === 0
                         ? 'Free'
                         : `${dayEvents.length} ${dayEvents.length === 1 ? 'item' : 'items'}`}
@@ -472,85 +475,118 @@ export default function CalendarGrid({
     }
 
     return (
-      <div className="glass-surface overflow-x-auto rounded-2xl">
-        <div className="grid min-w-[680px] grid-cols-7 divide-x divide-slate-200/70">
-          {week.days.map((dateIso, idx) => {
-            const hdr = formatShortDayHeader(dateIso)
-            const isToday = dateIso === todayIso
-            const isFriday = idx === 6
-            const isHoliday = holidaySet.has(dateIso)
-            const dayEvents = filterEventsForDate(events, dateIso)
-            const clusters = clusterOverlappingEvents(dayEvents)
+      <div className="glass-surface overflow-hidden rounded-3xl">
+        <div className="overflow-x-auto">
+          <div className="grid min-w-[680px] grid-cols-7 divide-x divide-slate-200/75">
+            {week.days.map((dateIso, idx) => {
+              const hdr = formatShortDayHeader(dateIso)
+              const isToday = dateIso === todayIso
+              const isFriday = idx === 6
+              const isHoliday = holidaySet.has(dateIso)
+              const dayEvents = filterEventsForDate(events, dateIso)
+              const clusters = clusterOverlappingEvents(dayEvents)
 
-            return (
-              <div
-                key={dateIso}
-                className={`flex min-h-[340px] min-w-0 flex-col ${
-                  isFriday ? 'bg-slate-100/40' : 'bg-white/35'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => onSelectDay(dateIso)}
-                  className={`flex cursor-pointer items-center justify-between border-b border-slate-200 px-2 py-2 text-left transition hover:bg-slate-50 lg:px-3 lg:py-2.5 ${
-                    isToday ? 'bg-navy-950 text-white hover:bg-navy-900' : ''
+              return (
+                <div
+                  key={dateIso}
+                  className={`flex min-h-[360px] min-w-0 flex-col transition-colors ${
+                    isToday
+                      ? 'bg-brand-50/25'
+                      : isFriday
+                        ? 'bg-slate-50/75'
+                        : 'bg-white/60'
                   }`}
                 >
-                  <div>
+                  <button
+                    type="button"
+                    onClick={() => onSelectDay(dateIso)}
+                    className={`group relative flex cursor-pointer flex-col items-center justify-center gap-1 border-b border-slate-200/80 px-2 py-3 text-center transition ${
+                      isToday
+                        ? 'bg-brand-50/60 hover:bg-brand-50/90'
+                        : isFriday
+                          ? 'bg-slate-100/60 hover:bg-slate-100/90'
+                          : 'bg-slate-50/75 hover:bg-white/95'
+                    }`}
+                  >
+                    {isToday && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-0 top-0 h-[2.5px] bg-brand-600"
+                      />
+                    )}
                     <span
-                      className={`block text-[10px] font-bold uppercase tracking-wider ${
-                        isToday ? 'text-sky-300' : 'text-slate-500'
+                      className={`text-[10.5px] font-bold uppercase tracking-[0.14em] ${
+                        isToday
+                          ? 'text-brand-700'
+                          : isFriday
+                            ? 'text-slate-400'
+                            : 'text-slate-500'
                       }`}
                     >
                       {hdr.weekdayShort}
                     </span>
-                    <span className="text-base font-semibold">{hdr.dayNum}</span>
-                  </div>
-                  {isHoliday && (
-                    <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[9px] font-bold text-sky-900">
-                      Holiday
-                    </span>
-                  )}
-                  {isFriday && !isHoliday && (
                     <span
-                      className={`text-[10px] font-medium ${
-                        isToday ? 'text-slate-300' : 'text-slate-400'
+                      className={`inline-flex h-9 w-9 items-center justify-center rounded-full font-mono text-[15px] font-semibold tabular-nums transition ${
+                        isToday
+                          ? 'bg-navy-950 text-white shadow-sm ring-4 ring-brand-500/15'
+                          : isFriday
+                            ? 'text-slate-500 group-hover:bg-slate-200/70'
+                            : 'text-navy-950 group-hover:bg-slate-200/65'
                       }`}
                     >
-                      No lectures
+                      {hdr.dayNum}
                     </span>
-                  )}
-                </button>
+                    <div className="flex h-4 items-center justify-center">
+                      {isHoliday ? (
+                        <span className="rounded-full border border-amber-200/80 bg-amber-50 px-2 py-0.5 text-[9.5px] font-semibold text-amber-900">
+                          Holiday
+                        </span>
+                      ) : isFriday ? (
+                        <span className="text-[10px] font-medium text-slate-400">Off day</span>
+                      ) : isToday ? (
+                        <span className="text-[10px] font-semibold text-brand-700">Today</span>
+                      ) : dayEvents.length > 0 ? (
+                        <span className="font-mono text-[10px] tabular-nums text-slate-400">
+                          {dayEvents.length} {dayEvents.length === 1 ? 'class' : 'items'}
+                        </span>
+                      ) : null}
+                    </div>
+                  </button>
 
-                <div className="flex-1 space-y-2 p-2">
-                  {dayEvents.length === 0 ? (
-                    <p className="pt-4 text-center text-[11px] text-slate-400">—</p>
-                  ) : (
-                    clusters.map((cluster) => (
-                      <div
-                        key={cluster.events.map((e) => e.id).join('-')}
-                        className={
-                          cluster.events.length > 1
-                            ? 'grid grid-cols-1 gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/40 p-1'
-                            : 'block'
-                        }
-                      >
-                        {cluster.events.map((ev) => (
-                          <EventCardButton
-                            key={ev.id}
-                            event={ev}
-                            conflict={conflicts.get(ev.id)}
-                            compact
-                            onSelect={() => onSelectEvent(ev)}
-                          />
-                        ))}
+                  <div className="flex-1 space-y-2 p-2.5">
+                    {dayEvents.length === 0 ? (
+                      <div className="flex h-full min-h-[120px] items-center justify-center">
+                        <span className="text-[11px] font-medium text-slate-300">
+                          {isHoliday ? 'Holiday' : isFriday ? 'No lectures' : 'Clear'}
+                        </span>
                       </div>
-                    ))
-                  )}
+                    ) : (
+                      clusters.map((cluster) => (
+                        <div
+                          key={cluster.events.map((e) => e.id).join('-')}
+                          className={
+                            cluster.events.length > 1
+                              ? 'grid grid-cols-1 gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/40 p-1'
+                              : 'block'
+                          }
+                        >
+                          {cluster.events.map((ev) => (
+                            <EventCardButton
+                              key={ev.id}
+                              event={ev}
+                              conflict={conflicts.get(ev.id)}
+                              compact
+                              onSelect={() => onSelectEvent(ev)}
+                            />
+                          ))}
+                        </div>
+                      ))
+                    )}
+                  </div>
                 </div>
-              </div>
-            )
-          })}
+              )
+            })}
+          </div>
         </div>
       </div>
     )

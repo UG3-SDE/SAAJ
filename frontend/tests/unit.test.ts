@@ -2,10 +2,10 @@ import { baghdadInputToIso, formatBaghdad, isoToBaghdadInput } from '../src/lib/
 import { profileSchema, registerSchema } from '../src/lib/schemas'
 
 describe('Asia/Baghdad display and input anchoring', () => {
-  it('shows 12:00 UTC as 15:00 and labels the timezone', () => {
+  it('shows 12:00 UTC as 15:00 in clean Erbil local time without raw IANA zone suffix', () => {
     const s = formatBaghdad('2026-12-01T12:00:00Z')
     expect(s).toContain('15:00')
-    expect(s).toContain('Asia/Baghdad')
+    expect(s).not.toContain('Asia/Baghdad')
   })
 
   it('anchors datetime-local input to +03:00 and formats Baghdad local wall time', () => {

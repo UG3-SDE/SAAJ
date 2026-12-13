@@ -1,14 +1,13 @@
 export const TIMEZONE = 'Asia/Baghdad'
 export const BAGHDAD_OFFSET = '+03:00'
 
-/** Format a timestamp for display in Asia/Baghdad, clearly labelled. */
+/** Format a timestamp for display in Erbil local time (Asia/Baghdad). */
 export function formatBaghdad(iso: string): string {
-  const s = new Intl.DateTimeFormat('en-GB', {
+  return new Intl.DateTimeFormat('en-GB', {
     timeZone: TIMEZONE,
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(new Date(iso))
-  return `${s} (Asia/Baghdad)`
 }
 
 /**

@@ -219,7 +219,7 @@ export default function AcademicCalendar() {
       <section className="campus-welcome">
         <p className="inline-flex items-center gap-2 rounded-full border border-white/18 bg-white/[0.08] px-3 py-1 text-[11px] font-semibold uppercase tracking-[.14em] text-white/90">
           <span className="h-1.5 w-1.5 rounded-full bg-sky-300 shadow-[0_0_8px_rgba(125,211,252,0.85)]" />
-          Personal Academic Schedule · Asia/Baghdad
+          Personal Academic Schedule · Erbil
         </p>
         <h1 className="my-4 text-3xl font-semibold tracking-[-.04em] sm:text-4xl lg:text-[46px] lg:leading-[1.08]">
           Academic Calendar

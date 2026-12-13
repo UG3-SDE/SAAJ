@@ -107,7 +107,7 @@ export default function CreateStudyGroup() {
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="meetingAt" label="Meeting Date & Time (Asia/Baghdad)" error={errors.meetingAt}>
+          <Field id="meetingAt" label="Meeting Date & Time" error={errors.meetingAt}>
             <input
               id="meetingAt"
               name="meetingAt"
