@@ -310,7 +310,7 @@ export default function AcademicCalendar() {
       {data.lecturesTruncated && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
           Your personalized lecture list reached the pagination limit. Narrow your selections in{' '}
-          <Link to="/schedules?mine=1" className="font-semibold underline">
+          <Link to="/schedules?tab=mine" className="font-semibold underline">
             My Courses
           </Link>{' '}
           so no lectures are omitted.
@@ -331,10 +331,29 @@ export default function AcademicCalendar() {
             </p>
           </div>
           <Link
-            to="/schedules?mine=1"
+            to="/schedules?tab=mine"
             className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-900 px-3 py-1.5 font-semibold text-white hover:bg-amber-800"
           >
             Select sections <ArrowRight size={12} />
+          </Link>
+        </div>
+      )}
+
+      {!data.loading && !data.lecturesError && data.lectureSourceMode === 'none' && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-brand-200/80 bg-white/95 p-4 text-xs text-slate-700 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2.5">
+            <CalendarDays size={16} className="mt-0.5 shrink-0 text-brand-700" />
+            <p>
+              <strong className="text-slate-900">No timetable section saved yet.</strong> Pick your
+              Department, Level, and Major in Timetable (or pin courses) so your weekly lectures
+              appear here automatically.
+            </p>
+          </div>
+          <Link
+            to="/schedules"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-navy-950 px-4 py-2 text-xs font-semibold text-white transition hover:bg-navy-900"
+          >
+            Set up timetable <ArrowRight size={13} />
           </Link>
         </div>
       )}
