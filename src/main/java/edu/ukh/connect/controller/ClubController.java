@@ -1,15 +1,12 @@
 package edu.ukh.connect.controller;
 
-import edu.ukh.connect.model.Announcement;
 import edu.ukh.connect.model.Club;
-import edu.ukh.connect.model.Group;
+import edu.ukh.connect.model.ClubPageDetails;
 import edu.ukh.connect.model.Student;
-import edu.ukh.connect.repository.AnnouncementRepository;
 import edu.ukh.connect.repository.ClubRepository;
 import edu.ukh.connect.repository.UserRepository;
 import edu.ukh.connect.security.AuthenticatedAccountResolver;
 import edu.ukh.connect.service.ClubService;
-import edu.ukh.connect.service.GroupService;
 import jakarta.servlet.http.HttpServletResponse;
 import java.security.Principal;
 import java.util.List;
@@ -41,24 +38,17 @@ public class ClubController {
     public static final List<String> CATEGORIES = List.of("Movie", "Engineering", "Sports", "Medical");
 
     private final ClubService clubService;
-    private final GroupService groupService;
-    private final AnnouncementRepository announcementRepository;
     private final UserRepository userRepository;
     private final AuthenticatedAccountResolver accountResolver;
 
     /**
-     * Creates a ClubController backed by club, group, announcement, user, and principal resolution stores.
+     * Creates a ClubController backed by the club service and stored student identity.
      */
     public ClubController(
             ClubService clubService,
-            GroupService groupService,
-            AnnouncementRepository announcementRepository,
             UserRepository userRepository,
             AuthenticatedAccountResolver accountResolver) {
         this.clubService = Objects.requireNonNull(clubService, "ClubService cannot be null.");
-        this.groupService = Objects.requireNonNull(groupService, "GroupService cannot be null.");
-        this.announcementRepository = Objects.requireNonNull(
-                announcementRepository, "AnnouncementRepository cannot be null.");
         this.userRepository = Objects.requireNonNull(userRepository, "UserRepository cannot be null.");
         this.accountResolver = Objects.requireNonNull(accountResolver, "Account resolver cannot be null.");
     }
@@ -98,9 +88,8 @@ public class ClubController {
      */
     @GetMapping("/{clubId}")
     public String viewClub(@PathVariable Long clubId, Principal principal, Model model) {
-        Club club = clubService.getActiveClubById(clubId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Club not found."));
-        populateClubDetailModel(club, principal, model);
+        Student currentStudent = resolveAuthenticatedStudent(principal).orElse(null);
+        populateClubDetailModel(clubId, currentStudent, model);
         return "club-detail";
     }
 
@@ -181,37 +170,24 @@ public class ClubController {
         } catch (IllegalStateException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
         } catch (IllegalArgumentException ex) {
-            Club club = clubService.getActiveClubById(clubId)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Club not found."));
+            populateClubDetailModel(clubId, currentStudent, model);
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            populateClubDetailModel(club, principal, model);
             model.addAttribute("errorMessage", ex.getMessage());
             return "club-detail";
         }
     }
 
-    private void populateClubDetailModel(Club club, Principal principal, Model model) {
-        Student currentStudent = resolveAuthenticatedStudent(principal).orElse(null);
+    private void populateClubDetailModel(Long clubId, Student currentStudent, Model model) {
+        Long studentId = currentStudent == null ? null : currentStudent.getUserId();
+        ClubPageDetails details = clubService.getClubPageDetails(clubId, studentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Club not found."));
 
-        boolean isMember = false;
-        boolean isLeader = false;
-        List<Announcement> announcements = List.of();
-        if (currentStudent != null) {
-            Long studentId = currentStudent.getUserId();
-            isMember = clubService.isMember(studentId, club.getClubId());
-            isLeader = clubService.isLeader(studentId, club.getClubId());
-            if (isMember) {
-                announcements = announcementRepository.findVisibleForMember(club.getClubId(), studentId);
-            }
-        }
-
-        List<Group> linkedGroups = groupService.searchGroups("", club.getClubId(), false);
-        model.addAttribute("club", club);
+        model.addAttribute("club", details.club());
         model.addAttribute("currentStudent", currentStudent);
-        model.addAttribute("isMember", isMember);
-        model.addAttribute("isLeader", isLeader);
-        model.addAttribute("announcements", announcements);
-        model.addAttribute("linkedGroups", linkedGroups);
+        model.addAttribute("isMember", clubService.isMember(studentId, clubId));
+        model.addAttribute("isLeader", clubService.isLeader(studentId, clubId));
+        model.addAttribute("announcements", details.announcements());
+        model.addAttribute("linkedGroups", details.upcomingGroups());
     }
 
     private Student requireAuthenticatedStudent(Principal principal, String message) {

@@ -3,6 +3,8 @@ package edu.ukh.connect.controller;
 import edu.ukh.connect.DatabaseTest;
 import edu.ukh.connect.model.Announcement;
 import edu.ukh.connect.model.Club;
+import edu.ukh.connect.model.ClubDetails;
+import edu.ukh.connect.model.GroupSummary;
 import edu.ukh.connect.model.Student;
 import edu.ukh.connect.repository.AnnouncementRepository;
 import edu.ukh.connect.repository.UserRepository;
@@ -21,7 +23,9 @@ import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -34,6 +38,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -108,6 +113,8 @@ class ClubControllerTest extends DatabaseTest {
                 .andExpect(content().string(containsString("Reset Filters")));
 
         mockMvc.perform(get("/clubs/" + archivedClub.getClubId()))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/clubs/" + Long.MAX_VALUE))
                 .andExpect(status().isNotFound());
     }
 
@@ -213,6 +220,20 @@ class ClubControllerTest extends DatabaseTest {
                 .andExpect(redirectedUrl("/clubs/" + targetClub.getClubId()))
                 .andExpect(flash().attributeExists("successMessage"));
         assertEquals("UKH AI Society", clubService.getClubById(targetClub.getClubId()).orElseThrow().getName());
+    }
+
+    @Test
+    void clubDetailRendersPublicClubAndLinkedGroupSummaries() throws Exception {
+        Club engineering = clubService.searchActiveClubs("Engineering", "UKH Engineering Club").getFirst();
+
+        mockMvc.perform(get("/clubs/" + engineering.getClubId()))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("club", instanceOf(ClubDetails.class)))
+                .andExpect(model().attribute("linkedGroups", contains(instanceOf(GroupSummary.class))))
+                .andExpect(content().string(containsString("CSE301 Software Engineering Review")))
+                .andExpect(content().string(containsString("Building B - Room 204")))
+                .andExpect(content().string(containsString("Asia/Baghdad")))
+                .andExpect(content().string(not(containsString("MATH201 Linear Algebra Problem Session"))));
     }
 
     @Test
