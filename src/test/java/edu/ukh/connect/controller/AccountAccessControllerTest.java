@@ -208,6 +208,62 @@ class AccountAccessControllerTest extends DatabaseTest {
                 .andExpect(redirectedUrlPattern("**/login"));
     }
 
+    @Test
+    void signInSessionCarriesClubMembershipAndProtectsClubWrites() throws Exception {
+        String memberEmail = "club.session.member@example.test";
+        String nonmemberEmail = "club.session.visitor@example.test";
+        Student member = accountService.register("Session Club Member", memberEmail, FIXTURE_PASSWORD,
+                "Engineering", 2);
+        Student nonmember = accountService.register("Session Club Visitor", nonmemberEmail, FIXTURE_PASSWORD,
+                "Engineering", 2);
+        Long clubId = sql.queryForObject("""
+                insert into clubs (name, category, description)
+                values ('Club Session Fixture', 'Engineering', 'Synthetic test club') returning club_id
+                """, Long.class);
+        String announcement = "Members-only session announcement";
+        sql.update("insert into club_memberships (club_id, student_id) values (?, ?)", clubId, member.getUserId());
+        sql.update("""
+                insert into announcements (club_id, title, body, created_at)
+                values (?, ?, 'Synthetic test announcement', localtimestamp)
+                """, clubId, announcement);
+        String clubPage = "/clubs/" + clubId;
+
+        MockHttpSession memberSession = signIn(memberEmail);
+        mockMvc.perform(get("/clubs").session(memberSession)).andExpect(status().isOk());
+        mockMvc.perform(get(clubPage).session(memberSession))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(announcement)));
+
+        mockMvc.perform(get(clubPage))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString(announcement))));
+
+        MockHttpSession nonmemberSession = signIn(nonmemberEmail);
+        MvcResult visitorPage = mockMvc.perform(get(clubPage).session(nonmemberSession))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString(announcement))))
+                .andExpect(content().string(containsString("name=\"_csrf\"")))
+                .andReturn();
+        mockMvc.perform(post(clubPage + "/join").session(nonmemberSession))
+                .andExpect(status().isForbidden());
+        assertEquals(0, sql.queryForObject("""
+                select count(*) from club_memberships where club_id = ? and student_id = ?
+                """, Integer.class, clubId, nonmember.getUserId()));
+
+        mockMvc.perform(submitForm(visitorPage, clubPage + "/join"))
+                .andExpect(redirectedUrl(clubPage));
+        mockMvc.perform(get(clubPage).session(nonmemberSession))
+                .andExpect(content().string(containsString(announcement)));
+    }
+
+    private MockHttpSession signIn(String email) throws Exception {
+        return sessionOf(mockMvc.perform(submitForm(loadForm("/login"), "/login")
+                        .param("email", email).param("password", FIXTURE_PASSWORD))
+                .andExpect(redirectedUrl("/"))
+                .andExpect(authenticated().withUsername(email))
+                .andReturn());
+    }
+
     private void assertFailedLogin(MvcResult form, String email, String password) throws Exception {
         MvcResult rejection = mockMvc.perform(submitForm(form, "/login")
                         .param("email", email).param("password", password))

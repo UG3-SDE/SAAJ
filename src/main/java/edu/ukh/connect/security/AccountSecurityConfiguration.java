@@ -16,7 +16,7 @@ import org.springframework.security.web.context.RequestAttributeSecurityContextR
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 
-/** Configures authenticated browser sessions for account, admin, and study-group pages. */
+/** Configures authenticated browser sessions for account, admin, study-group, and club pages. */
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
 public class AccountSecurityConfiguration {
@@ -41,7 +41,7 @@ public class AccountSecurityConfiguration {
             SecurityContextRepository securityContexts, HttpSessionCsrfTokenRepository csrfTokens) throws Exception {
         return http
                 .securityMatcher("/", "/about", "/login", "/register", "/logout",
-                        "/admin", "/admin/**", "/groups", "/groups/**")
+                        "/admin", "/admin/**", "/groups", "/groups/**", "/clubs", "/clubs/**")
                 .authenticationManager(authenticationManager)
                 .securityContext(context -> context.securityContextRepository(securityContexts))
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfTokens))
