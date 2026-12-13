@@ -8,7 +8,7 @@
 | Environment | Java 21, Spring Boot 3.4.5, PostgreSQL 16.14, local `dev` profile with a disposable synthetic database |
 | Severity | Major |
 | Priority | High |
-| Status | Open |
+| Status | Fixed on `b6b7ea3`, verified by HTTP regression |
 
 ## Steps to reproduce
 
@@ -51,7 +51,7 @@ The [acceptance table](part-b.md#system-acceptance-test-cases) records BB-06-01,
 | Environment | Same packaged application and isolated demo fixture as D-06-01 |
 | Severity | Major |
 | Priority | High |
-| Status | Open |
+| Status | Fixed on `b6b7ea3`, verified by HTTP regression |
 
 ## Steps to reproduce
 
@@ -70,3 +70,7 @@ The club feed showed the announcement. The club and home navigation exposed no m
 ## Supporting evidence
 
 See BB-06-02 and BB-06-12 in the [acceptance table](part-b.md#system-acceptance-test-cases).
+
+## Retest on merged main
+
+On `b6b7ea3`, the announcement controller tests verified that the assigned leader receives a confirmation form, an authorized POST removes the announcement row, and the member's club feed no longer shows it. The dashboard controller test verified that an announcement published by the leader appears in the signed-in member's dashboard and is absent from a nonmember's feed. These checks used MockMvc and disposable PostgreSQL. Browser confirmation clicks and publication-to-dashboard timing were measured in earlier feature checks and were not repeated on this revision.

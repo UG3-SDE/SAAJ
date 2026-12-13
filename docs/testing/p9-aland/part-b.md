@@ -59,15 +59,26 @@ The full run passed all 25 existing `AnnouncementServiceTest` cases. They cover 
 | Full Maven verification (includes focused cases) | 161 | 161 | 161 | 0 | 0 | 0 | 0 |
 | US-06 live system acceptance | 12 | 9 | 5 | 4 | 0 | 3 | 0 |
 
-Two distinct web defects were documented, with leader publish, edit and delete grouped under the missing leader announcement workflow. Both are open and zero are fixed. The blocked cases depended on an available publish or delete workflow. The local sandbox initially blocked loopback sockets. The approved local execution used a fresh PostgreSQL 16.14 cluster and completed with the existing `TestDatabase` guard enabled.
+The original baseline had two open web defects. The blocked cases depended on an available publish or delete workflow. The original automated run used a fresh PostgreSQL 16.14 cluster with the existing `TestDatabase` guard enabled.
+
+## Merged-main retest on 13 December 2026
+
+On official main `b6b7ea3`, 45 focused announcement and dashboard tests and 225 tests in `mvn clean verify` passed on Java 21 with isolated PostgreSQL. Both runs had zero failures, errors or skips. The original acceptance table records the results from 11 December.
+
+| Defect | Requirement | Retest result |
+| --- | --- | --- |
+| D-06-01 | US-06 AC2 | The leader's page rendered confirmation controls. The authorized delete POST removed the database row, and the member's club feed no longer showed it. |
+| D-06-02 | US-06 AC1 | A published announcement appeared on the signed-in member's dashboard and stayed hidden from a nonmember. |
+
+Both defects passed their HTTP regression checks. Browser dialog clicks and publication timing were outside this retest.
 
 ## Capture the Part B screenshot
 
 1. Open a terminal at the repository root and use `mvn -version` to confirm Java 21. Configure the dedicated PostgreSQL test database as described in the repository README. Enter the test password privately.
 2. Run `mvn -B -ntp -Dstyle.color=never clean verify`. Widen the terminal and scroll to the final `Results` section once Maven finishes.
-3. Capture the final `Tests run` line and `BUILD SUCCESS` in the same screenshot. On this baseline expect 161 cases and zero failures, errors or skips. Keep credentials and test setup prompts outside the frame. Use the screenshot and test date in Part B's automated testing section.
+3. Capture the final `Tests run` line and `BUILD SUCCESS` in the same screenshot. At `b6b7ea3` the recorded result was 225 tests with zero failures, errors or skips. Keep credentials and test setup prompts outside the frame. Record the actual revision and date alongside the screenshot.
 
-To demonstrate the work, run the two focused test classes and show how five methods produce seven cases. Then reproduce BB-06-06 from the defect report using the isolated demo database. Show the assigned leader badge, the visible post without a Delete action, and the unchanged row count. Identify the separate layer verified by the existing successful service deletion test.
+To demonstrate the fixes on merged main, publish as an assigned leader, show the announcement on a joined student's dashboard, then confirm deletion and refresh the member's feed. Use an isolated demo database with synthetic accounts.
 
 ## Contribution record
 
