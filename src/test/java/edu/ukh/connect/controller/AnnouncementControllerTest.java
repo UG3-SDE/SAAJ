@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Verifies the US-06 publish and edit forms, club scope, and visibility in the club feed. */
+/** Verifies US-06 announcement actions, club scope, and visibility in the club feed. */
 @AutoConfigureMockMvc
 class AnnouncementControllerTest extends DatabaseTest {
 
@@ -206,6 +206,69 @@ class AnnouncementControllerTest extends DatabaseTest {
         assertEquals(TITLE, announcements.findById(announcementId).orElseThrow().getTitle());
     }
 
+    @Test
+    void assignedLeaderCanConfirmPermanentDeletionFromTheClubPage() throws Exception {
+        Long announcementId = announcements.saveAndFlush(new Announcement(clubId, TITLE, BODY)).getAnnouncementId();
+        mockMvc.perform(get(clubPath()).with(user(leader.email()).roles("STUDENT")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<dialog aria-label=\"Confirm announcement deletion\"")))
+                .andExpect(content().string(containsString("action=\"" + deletePath(announcementId) + "\"")))
+                .andExpect(content().string(containsString("formmethod=\"dialog\"")))
+                .andExpect(content().string(containsString("Confirm Delete")));
+        mockMvc.perform(get(clubPath()).with(user(member.email()).roles("STUDENT")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(TITLE)))
+                .andExpect(content().string(not(containsString("Confirm announcement deletion"))));
+        assertTrue(announcements.existsById(announcementId));
+
+        mockMvc.perform(post(deletePath(announcementId)).with(user(leader.email()).roles("STUDENT")).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(clubPath()))
+                .andExpect(flash().attribute("successMessage", "Announcement deleted."));
+
+        assertTrue(announcements.findById(announcementId).isEmpty());
+        mockMvc.perform(get(clubPath()).with(user(member.email()).roles("STUDENT")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString(TITLE))));
+    }
+
+    @Test
+    void rejectsADeleteByANonleaderOrWithoutCsrf() throws Exception {
+        Long announcementId = announcements.saveAndFlush(new Announcement(clubId, TITLE, BODY)).getAnnouncementId();
+        mockMvc.perform(post(deletePath(announcementId)).with(user(member.email()).roles("STUDENT")).with(csrf()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post(deletePath(announcementId)).with(user(leader.email()).roles("STUDENT")))
+                .andExpect(status().isForbidden());
+        assertTrue(announcements.existsById(announcementId));
+    }
+
+    @Test
+    void rejectsDeletionOfAnotherClubsAnnouncement() throws Exception {
+        Long otherClubId = adminService.createClub(adminId, "Other Deletion Club", "Movie", "Film reviews")
+                .getClubId();
+        Long otherAnnouncementId = announcements.saveAndFlush(new Announcement(otherClubId, TITLE, BODY))
+                .getAnnouncementId();
+        mockMvc.perform(post(deletePath(otherAnnouncementId)).with(user(leader.email()).roles("STUDENT")).with(csrf()))
+                .andExpect(status().isNotFound());
+        assertTrue(announcements.existsById(otherAnnouncementId));
+    }
+
+    @Test
+    void deletingAHiddenAnnouncementRetainsTheModerationEntry() throws Exception {
+        Long announcementId = announcements.saveAndFlush(new Announcement(clubId, TITLE, BODY)).getAnnouncementId();
+        assertTrue(adminService.hideAnnouncement(adminId, announcementId, "Hidden for review"));
+
+        mockMvc.perform(post(deletePath(announcementId)).with(user(leader.email()).roles("STUDENT")).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(clubPath()));
+
+        assertTrue(announcements.findById(announcementId).isEmpty());
+        assertTrue(adminService.getModerationLog(adminId).stream().anyMatch(record ->
+                announcementId.equals(record.getTargetId())
+                        && record.getAction() == AdminService.ModerationAction.HIDE_ANNOUNCEMENT
+                        && "Hidden for review".equals(record.getReason())));
+    }
+
     private TestStudent registerStudent(String name) {
         String email = UUID.randomUUID() + "@ukh.edu.krd";
         Student student = authenticationService.register(
@@ -219,6 +282,10 @@ class AnnouncementControllerTest extends DatabaseTest {
 
     private String publishPath() {
         return clubPath() + "/announcements";
+    }
+
+    private String deletePath(Long announcementId) {
+        return publishPath() + "/" + announcementId + "/delete";
     }
 
     private record TestStudent(Long id, String email) {

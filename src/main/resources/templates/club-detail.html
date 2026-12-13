@@ -115,6 +115,20 @@
                         </div>
                     </form>
                 </details>
+                <div th:if="${isLeader}">
+                    <button type="button" class="btn btn-danger" onclick="this.nextElementSibling.showModal()">
+                        Delete Announcement
+                    </button>
+                    <dialog aria-label="Confirm announcement deletion">
+                        <p>Permanently delete <strong th:text="${announcement.title}">this announcement</strong>?</p>
+                        <form class="action-row"
+                              th:action="@{/clubs/{clubId}/announcements/{announcementId}/delete(clubId=${club.clubId},announcementId=${announcement.announcementId})}"
+                              method="post">
+                            <button type="submit" class="btn btn-secondary" formmethod="dialog" autofocus>Cancel</button>
+                            <button type="submit" class="btn btn-danger">Confirm Delete</button>
+                        </form>
+                    </dialog>
+                </div>
             </article>
         </div>
     </section>

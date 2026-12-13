@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-/** Handles browser requests to publish and edit club announcements (US-06). */
+/** Handles browser requests to publish, edit and delete club announcements (US-06). */
 @Controller
 public class AnnouncementController {
 
@@ -34,7 +34,7 @@ public class AnnouncementController {
             Authentication authentication,
             RedirectAttributes redirectAttributes) {
         Long studentId = requireStudentId(authentication);
-        return saveAndRedirect(clubId, () -> announcements.publish(clubId, studentId, title, body),
+        return changeAndRedirect(clubId, () -> announcements.publish(clubId, studentId, title, body),
                 "Announcement published.", redirectAttributes);
     }
 
@@ -48,14 +48,26 @@ public class AnnouncementController {
             Authentication authentication,
             RedirectAttributes redirectAttributes) {
         Long studentId = requireStudentId(authentication);
-        return saveAndRedirect(clubId, () -> announcements.edit(clubId, announcementId, studentId, title, body),
+        return changeAndRedirect(clubId, () -> announcements.edit(clubId, announcementId, studentId, title, body),
                 "Announcement updated.", redirectAttributes);
     }
 
-    private String saveAndRedirect(Long clubId, Runnable save, String successMessage,
+    /** Permanently deletes an announcement in the assigned leader's club and redirects with feedback. */
+    @PostMapping("/clubs/{clubId}/announcements/{announcementId}/delete")
+    public String delete(
+            @PathVariable Long clubId,
+            @PathVariable Long announcementId,
+            Authentication authentication,
+            RedirectAttributes redirectAttributes) {
+        Long studentId = requireStudentId(authentication);
+        return changeAndRedirect(clubId, () -> announcements.delete(clubId, announcementId, studentId),
+                "Announcement deleted.", redirectAttributes);
+    }
+
+    private String changeAndRedirect(Long clubId, Runnable change, String successMessage,
             RedirectAttributes redirectAttributes) {
         try {
-            save.run();
+            change.run();
             redirectAttributes.addFlashAttribute("successMessage", successMessage);
         } catch (SecurityException ex) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
