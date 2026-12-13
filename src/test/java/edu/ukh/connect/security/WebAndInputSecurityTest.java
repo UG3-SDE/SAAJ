@@ -168,7 +168,7 @@ class WebAndInputSecurityTest extends DatabaseTest {
                         .with(authentication(unauthenticatedToken))
                         .with(csrf())
                         .param("name", "Unauth Edit").param("description", "Must fail"))
-                .andExpect(redirectedUrlPattern("**/login"));
+                .andExpect(status().isForbidden());
         mockMvc.perform(post("/clubs/{clubId}/join", club.getClubId())
                         .with(admin.authenticated())
                         .with(csrf()))
