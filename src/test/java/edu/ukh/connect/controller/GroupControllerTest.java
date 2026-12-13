@@ -341,6 +341,26 @@ class GroupControllerTest extends DatabaseTest {
         assertJoinRejected(group, attendee, "cancel");
     }
 
+    @Test
+    void editRejectsMalformedMeetingAndCapacityWithoutChangingTheGroup() throws Exception {
+        StudentAccount organizer = student("edit-invalid-details", "HTTP Invalid Edit Organizer");
+        Group group = createGroup("HTTP Original Details", organizer, 4, null);
+
+        mockMvc.perform(groupForm(action(group, "/edit", organizer), "Changed topic", "tomorrow",
+                        "Changed venue", "4", "Changed description"))
+                .andExpect(redirectedUrl(detailPath(group)))
+                .andExpect(flash().attribute("groupError", "Enter a valid meeting date and time in Baghdad."));
+        mockMvc.perform(groupForm(action(group, "/edit", organizer), "Changed topic", futureMeeting().toString(),
+                        "Changed venue", "4.5", "Changed description"))
+                .andExpect(redirectedUrl(detailPath(group)))
+                .andExpect(flash().attribute("groupError", "Enter a whole number for capacity."));
+
+        Group unchanged = groups.getGroupById(group.getId()).orElseThrow();
+        assertEquals(group.getCourseTopic(), unchanged.getCourseTopic());
+        assertEquals(group.getVenue(), unchanged.getVenue());
+        assertEquals(group.getMaxCapacity(), unchanged.getMaxCapacity());
+    }
+
     private void assertCreationRejected(StudentAccount actor, String meeting, String capacity) throws Exception {
         mockMvc.perform(groupForm(post("/groups"), "HTTP Invalid Meeting", meeting, "Library", capacity, "")
                         .with(asStudent(actor)).with(csrf()))
