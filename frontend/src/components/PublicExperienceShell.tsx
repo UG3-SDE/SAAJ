@@ -33,24 +33,29 @@ function ShellChrome() {
       {/* Unified Photorealistic UKH Campus Environment */}
       <CampusCanvas />
 
-      {/* Minimal Floating Frosted-Glass Navigation */}
-      <motion.header
-        initial={reducedMotion ? false : { opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+      {/* Minimal Floating Frosted-Glass Navigation (animate directly on .glass-nav to avoid backdrop-root flicker) */}
+      <header
         className="fixed inset-x-0 top-0 z-30 px-3 pt-3 sm:px-6 sm:pt-5"
         style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}
       >
-        <div className="glass-nav mx-auto flex h-13 max-w-6xl items-center justify-between gap-2 rounded-full px-2.5 sm:px-4">
+        <motion.div
+          initial={reducedMotion ? false : { opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transformTemplate={({ y }) =>
+            `translate3d(0, ${typeof y === 'number' ? `${y}px` : y ?? '0px'}, 0)`
+          }
+          transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
+          className="glass-nav mx-auto flex h-13.5 max-w-6xl items-center justify-between gap-2 rounded-full px-2.5 sm:px-4"
+        >
           <CampusBrand />
 
-          <nav aria-label="Primary Navigation" className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
+          <nav aria-label="Primary Navigation" className="flex shrink-0 items-center gap-1 sm:gap-1.5">
             <NavLink
               to="/about"
               className={({ isActive }) =>
                 `text-spatial rounded-full px-2.5 py-1.5 text-xs font-medium transition-all duration-200 sm:px-3.5 sm:text-[13px] ${
                   isActive
-                    ? 'bg-white/20 text-white'
+                    ? 'bg-white/22 text-white ring-1 ring-white/25'
                     : 'text-white/85 hover:bg-white/12 hover:text-white'
                 }`
               }
@@ -61,7 +66,7 @@ function ShellChrome() {
             {user ? (
               <Link
                 to="/dashboard"
-                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-950 shadow-xs transition-all duration-200 hover:bg-white/92 active:scale-[0.98] sm:px-4 sm:text-[13px]"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-950 shadow-[0_6px_18px_-4px_rgba(255,255,255,0.35)] transition-all duration-200 hover:bg-white/95 active:scale-[0.98] sm:px-4 sm:text-[13px]"
               >
                 Dashboard
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -73,7 +78,7 @@ function ShellChrome() {
                   className={({ isActive }) =>
                     `text-spatial rounded-full px-2.5 py-1.5 text-xs font-medium transition-all duration-200 sm:px-3.5 sm:text-[13px] ${
                       isActive
-                        ? 'bg-white/22 text-white ring-1 ring-white/30'
+                        ? 'bg-white/24 text-white ring-1 ring-white/35'
                         : 'text-white/90 hover:bg-white/12 hover:text-white'
                     }`
                   }
@@ -83,9 +88,9 @@ function ShellChrome() {
                 <NavLink
                   to="/register"
                   className={({ isActive }) =>
-                    `rounded-full px-3 py-1.5 text-xs font-semibold shadow-2xs transition-all duration-200 active:scale-[0.98] sm:px-4 sm:text-[13px] ${
+                    `rounded-full px-3.5 py-1.5 text-xs font-semibold shadow-[0_6px_18px_-4px_rgba(255,255,255,0.3)] transition-all duration-200 active:scale-[0.98] sm:px-4 sm:text-[13px] ${
                       isActive
-                        ? 'bg-white text-slate-950 ring-2 ring-white/40'
+                        ? 'bg-white text-slate-950 ring-2 ring-white/45'
                         : 'bg-white/95 text-slate-950 hover:bg-white'
                     }`
                   }
@@ -95,8 +100,8 @@ function ShellChrome() {
               </>
             )}
           </nav>
-        </div>
-      </motion.header>
+        </motion.div>
+      </header>
 
       {/* Overlay Content Stage */}
       <main

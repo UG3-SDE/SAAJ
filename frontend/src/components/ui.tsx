@@ -2,16 +2,16 @@ import type { HTMLAttributes, ReactNode } from 'react'
 import { AlertCircle, CheckCircle2 } from 'lucide-react'
 
 export const inputCls =
-  'w-full min-h-[44px] sm:min-h-[38px] rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs transition duration-150 focus:border-brand-600 focus:outline-none focus:ring-3 focus:ring-brand-500/15 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-red-500/15'
+  'w-full min-h-[44px] sm:min-h-[38px] rounded-xl border border-slate-200/90 bg-white/95 px-3.5 py-2 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs transition duration-150 hover:border-slate-300 focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-3 focus:ring-brand-500/15 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-red-500/15'
 
 export const btnCls =
-  'inline-flex min-h-[44px] sm:min-h-[38px] items-center justify-center gap-1.5 font-semibold rounded-xl bg-navy-950 text-white px-4 py-2 text-sm shadow-xs hover:bg-navy-800 active:scale-[0.99] transition-all duration-150 disabled:opacity-50 disabled:pointer-events-none cursor-pointer'
+  'inline-flex min-h-[44px] sm:min-h-[38px] items-center justify-center gap-1.5 font-semibold rounded-xl bg-navy-950 text-white px-4 py-2 text-sm shadow-[0_6px_16px_-6px_rgba(7,19,40,0.45)] hover:bg-navy-800 hover:shadow-[0_10px_20px_-6px_rgba(7,19,40,0.5)] active:scale-[0.99] transition-all duration-150 disabled:opacity-50 disabled:pointer-events-none cursor-pointer'
 
 export const secondaryBtnCls =
-  'inline-flex min-h-[40px] sm:min-h-[32px] items-center justify-center gap-1.5 font-medium rounded-xl border border-slate-200/90 bg-white text-slate-700 px-3.5 py-1.5 text-xs shadow-2xs hover:bg-slate-50 hover:text-slate-900 active:scale-[0.99] transition-all duration-150 disabled:opacity-50 disabled:pointer-events-none cursor-pointer'
+  'inline-flex min-h-[40px] sm:min-h-[32px] items-center justify-center gap-1.5 font-medium rounded-xl border border-slate-200/90 bg-white/95 text-slate-700 px-3.5 py-1.5 text-xs shadow-2xs hover:border-slate-300 hover:bg-white hover:text-slate-950 active:scale-[0.99] transition-all duration-150 disabled:opacity-50 disabled:pointer-events-none cursor-pointer'
 
 export const cardCls =
-  'rounded-2xl border border-slate-200/80 bg-white shadow-xs'
+  'rounded-2xl border border-slate-200/80 bg-white/95 shadow-[0_4px_20px_-8px_rgba(7,19,40,0.08),0_1px_3px_rgba(7,19,40,0.04)] transition-shadow duration-200'
 
 export function Field({
   id,

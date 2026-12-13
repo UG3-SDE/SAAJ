@@ -7,25 +7,42 @@ import { useCampus } from '../campus/CampusContext'
 export default function About() {
   const campus = useCampus()
   const { user } = useAuth()
+  const reducedMotion = campus?.reducedMotion ?? false
+  const gpuTranslate = ({ y }: { y?: string | number }) =>
+    `translate3d(0, ${typeof y === 'number' ? `${y}px` : y ?? '0px'}, 0)`
+
   return (
     <div className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center py-4">
-      <motion.div
-        initial={campus?.reducedMotion ? false : { opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className="w-full"
-      >
+      <div className="w-full">
         <div className="mb-3 flex justify-start">
-          <Link
-            to="/"
-            className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-white/90 transition-all hover:bg-white/16 hover:text-white"
+          <motion.div
+            initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transformTemplate={gpuTranslate}
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+            className="glass-pill rounded-full"
           >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            Back to campus
-          </Link>
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-white/90 transition-colors hover:bg-white/12 hover:text-white"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Back to campus
+            </Link>
+          </motion.div>
         </div>
 
-        <article className="glass-auth-panel w-full rounded-[24px] p-6 text-white sm:p-8">
+        <motion.article
+          initial={reducedMotion ? false : { opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transformTemplate={gpuTranslate}
+          transition={{ duration: 0.44, ease: [0.22, 1, 0.36, 1] }}
+          className="glass-auth-panel relative w-full overflow-hidden rounded-[26px] p-6 text-white sm:p-8"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/45 to-transparent"
+          />
           <p className="text-[11px] font-medium tracking-[0.14em] text-white/65 uppercase">
             University of Kurdistan Hewlêr
           </p>
@@ -64,8 +81,8 @@ export default function About() {
               </Link>
             </div>
           )}
-        </article>
-      </motion.div>
+        </motion.article>
+      </div>
     </div>
   )
 }

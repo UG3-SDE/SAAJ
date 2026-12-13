@@ -60,30 +60,40 @@ export default function Landing() {
         {/* Compact Frosted-Glass Hero Lockup */}
         <motion.section
           aria-label="UKHConnect Introduction"
-          initial={reducedMotion ? false : { opacity: 0, y: 16 }}
+          initial={reducedMotion ? false : { opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-          className="glass-hero-panel w-full max-w-[470px] rounded-[22px] p-5 sm:p-6"
+          transformTemplate={({ y }) =>
+            `translate3d(0, ${typeof y === 'number' ? `${y}px` : y ?? '0px'}, 0)`
+          }
+          transition={{ duration: 0.54, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
+          className="glass-hero-panel relative w-full max-w-[488px] overflow-hidden rounded-[26px] p-6 sm:p-7"
         >
-          <p className="text-[11px] font-medium tracking-[0.14em] text-white/72 uppercase">
+          {/* Subtle top specular edge glow */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/45 to-transparent"
+          />
+
+          <p className="inline-flex items-center gap-2 rounded-full border border-white/18 bg-white/[0.08] px-3 py-1 text-[10.5px] font-semibold tracking-[0.14em] text-white/85 uppercase">
+            <span className="h-1.5 w-1.5 rounded-full bg-sky-300 shadow-[0_0_8px_rgba(125,211,252,0.85)]" />
             University of Kurdistan Hewlêr
           </p>
 
-          <h1 className="text-spatial mt-2 text-[28px] leading-[1.1] font-semibold tracking-[-0.03em] text-white sm:text-[36px]">
+          <h1 className="text-spatial mt-3.5 text-[30px] leading-[1.08] font-semibold tracking-[-0.035em] text-white sm:text-[38px]">
             Where UKH comes together.
           </h1>
 
-          <p className="mt-2.5 text-[13.5px] leading-relaxed text-white/80 sm:text-sm">
-            Campus clubs, official leader announcements, and course-based study groups in one unified
-            student space.
+          <p className="mt-3 text-[13.5px] leading-relaxed text-white/82 sm:text-[14.5px]">
+            Campus clubs, official leader announcements, timetables, and course-based study groups
+            in one unified student space.
           </p>
 
-          <div className="mt-5 flex flex-wrap items-center gap-2">
+          <div className="mt-6 flex flex-wrap items-center gap-2.5">
             {user ? (
               <>
                 <Link
                   to="/dashboard"
-                  className="group inline-flex items-center justify-center gap-1.5 rounded-full bg-white px-5 py-2.25 text-[13px] font-semibold text-slate-950 shadow-xs transition-all duration-200 hover:bg-white/92 active:scale-[0.98]"
+                  className="group inline-flex items-center justify-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-[13px] font-semibold text-slate-950 shadow-[0_8px_24px_-6px_rgba(255,255,255,0.4)] transition-all duration-200 hover:bg-white/95 hover:shadow-[0_12px_28px_-6px_rgba(255,255,255,0.5)] active:scale-[0.98]"
                 >
                   Open Dashboard
                   <ArrowRight
@@ -93,7 +103,7 @@ export default function Landing() {
                 </Link>
                 <Link
                   to="/clubs"
-                  className="inline-flex items-center justify-center rounded-full border border-white/24 bg-white/10 px-4.5 py-2.25 text-[13px] font-medium text-white transition-all duration-200 hover:bg-white/18 active:scale-[0.98]"
+                  className="inline-flex items-center justify-center rounded-full border border-white/26 bg-white/12 px-4.5 py-2.5 text-[13px] font-medium text-white transition-all duration-200 hover:bg-white/20 active:scale-[0.98]"
                 >
                   Browse Clubs
                 </Link>
@@ -102,7 +112,7 @@ export default function Landing() {
               <>
                 <Link
                   to="/register"
-                  className="group inline-flex items-center justify-center gap-1.5 rounded-full bg-white px-5 py-2.25 text-[13px] font-semibold text-slate-950 shadow-xs transition-all duration-200 hover:bg-white/92 active:scale-[0.98]"
+                  className="group inline-flex items-center justify-center gap-1.5 rounded-full bg-white px-5.5 py-2.5 text-[13px] font-semibold text-slate-950 shadow-[0_8px_24px_-6px_rgba(255,255,255,0.4)] transition-all duration-200 hover:bg-white/95 hover:shadow-[0_12px_28px_-6px_rgba(255,255,255,0.5)] active:scale-[0.98]"
                 >
                   Sign up
                   <ArrowRight
@@ -112,7 +122,7 @@ export default function Landing() {
                 </Link>
                 <Link
                   to="/login"
-                  className="inline-flex items-center justify-center rounded-full border border-white/24 bg-white/10 px-5 py-2.25 text-[13px] font-medium text-white transition-all duration-200 hover:bg-white/18 active:scale-[0.98]"
+                  className="inline-flex items-center justify-center rounded-full border border-white/26 bg-white/12 px-5 py-2.5 text-[13px] font-medium text-white transition-all duration-200 hover:bg-white/20 active:scale-[0.98]"
                 >
                   Log in
                 </Link>
@@ -123,7 +133,7 @@ export default function Landing() {
               type="button"
               ref={overviewTrigger}
               onClick={() => setOverviewOpen(true)}
-              className="cursor-pointer rounded-full px-3.5 py-2 text-xs font-medium text-white/75 transition-colors hover:bg-white/10 hover:text-white"
+              className="cursor-pointer rounded-full px-3.5 py-2 text-xs font-medium text-white/80 transition-colors hover:bg-white/12 hover:text-white"
             >
               Campus overview
             </button>
@@ -136,25 +146,32 @@ export default function Landing() {
         createPortal(
           <AnimatePresence>
             {overviewOpen && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
-                className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/42 p-4 backdrop-blur-xs sm:items-center sm:p-6"
+              <div
+                className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center sm:p-6"
                 onClick={() => setOverviewOpen(false)}
               >
+                <motion.div
+                  aria-hidden="true"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="fixed inset-0 bg-slate-950/46 backdrop-blur-xs"
+                />
                 <motion.div
                   ref={dialog}
                   role="dialog"
                   aria-modal="true"
                   aria-labelledby="campus-overview-title"
-                  initial={reducedMotion ? false : { opacity: 0, y: 20, scale: 0.985 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.985 }}
+                  initial={reducedMotion ? false : { opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+                  transformTemplate={({ y }) =>
+                    `translate3d(0, ${typeof y === 'number' ? `${y}px` : y ?? '0px'}, 0)`
+                  }
                   transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
                   onClick={(e) => e.stopPropagation()}
-                  className="glass-modal-light max-h-[85dvh] w-full max-w-3xl overflow-y-auto rounded-[24px] p-6 text-slate-900 sm:p-8"
+                  className="glass-modal-light relative z-10 max-h-[85dvh] w-full max-w-3xl overflow-y-auto rounded-[26px] p-6 text-slate-900 sm:p-8"
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div>
@@ -229,7 +246,7 @@ export default function Landing() {
                 </Link>
               </div>
                 </motion.div>
-              </motion.div>
+              </div>
             )}
           </AnimatePresence>,
           getOrCreateModalRoot(),

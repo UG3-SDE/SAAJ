@@ -15,10 +15,10 @@ import { useCampus } from '../campus/CampusContext'
 type Errors = Record<string, string>
 
 const spatialInputCls =
-  'w-full min-h-[44px] rounded-xl border border-white/18 bg-white/10 px-3.5 py-2.5 text-base sm:text-sm text-white placeholder:text-white/45 shadow-2xs transition duration-150 focus:border-white/55 focus:bg-white/15 focus:outline-none focus:ring-3 focus:ring-white/15 aria-[invalid=true]:border-red-300/80 aria-[invalid=true]:ring-red-400/20'
+  'w-full min-h-[44px] rounded-xl border border-white/20 bg-white/[0.11] px-3.5 py-2.5 text-base sm:text-sm text-white placeholder:text-white/45 shadow-2xs transition duration-200 hover:border-white/30 hover:bg-white/[0.14] focus:border-white/60 focus:bg-white/[0.16] focus:outline-none focus:ring-3 focus:ring-white/20 aria-[invalid=true]:border-red-300/85 aria-[invalid=true]:ring-red-400/25'
 
 const spatialPrimaryBtnCls =
-  'w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-xs transition-all duration-150 hover:bg-white/92 active:scale-[0.99] disabled:opacity-55 disabled:pointer-events-none cursor-pointer'
+  'w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-[0_8px_24px_-6px_rgba(255,255,255,0.35)] transition-all duration-200 hover:bg-white/95 hover:shadow-[0_12px_28px_-6px_rgba(255,255,255,0.45)] active:scale-[0.99] disabled:opacity-55 disabled:pointer-events-none cursor-pointer'
 
 function useForm() {
   const [errors, setErrors] = useState<Errors>({})
@@ -110,35 +110,58 @@ function AuthSheet({
   const campus = useCampus()
   const ready = campus ? campus.authPanelReady : true
   const reducedMotion = campus?.reducedMotion ?? false
+  const [initiallyReady] = useState(ready)
+
+  // Animate directly on each frosted-glass element (never on a parent wrapper) and keep
+  // translateZ(0) active after settle so Chromium/Safari never drop backdrop-filter mid-flight.
+  // Skip card-level entrance when already on an auth route (e.g. switching Log in <-> Sign up).
+  const skipCardEntrance = reducedMotion || initiallyReady
+  const gpuTranslate = ({ y }: { y?: string | number }) =>
+    `translate3d(0, ${typeof y === 'number' ? `${y}px` : y ?? '0px'}, 0)`
 
   return (
     <div
       onClick={() => {
         if (campus && !ready) campus.hurryToAuth()
       }}
-      className="mx-auto flex w-full max-w-[404px] flex-1 flex-col items-center justify-center py-4"
+      className="mx-auto flex w-full max-w-[412px] flex-1 flex-col items-center justify-center py-4"
     >
-      <motion.div
-        initial={reducedMotion ? false : { opacity: 0, y: 16, scale: 0.985 }}
-        animate={ready ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: 16, scale: 0.985 }}
-        transition={{ duration: reducedMotion ? 0.01 : 0.48, ease: [0.22, 1, 0.36, 1] }}
-        className={`w-full ${ready ? 'pointer-events-auto' : 'pointer-events-none'}`}
-      >
+      <div className={`w-full ${ready ? 'pointer-events-auto' : 'pointer-events-none'}`}>
         {campus && (
           <div className="mb-3 flex justify-start">
-            <Link
-              to="/"
-              className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-white/90 transition-all hover:bg-white/16 hover:text-white"
+            <motion.div
+              initial={skipCardEntrance ? false : { opacity: 0, y: 10 }}
+              animate={ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
+              transformTemplate={gpuTranslate}
+              transition={{ duration: skipCardEntrance ? 0.01 : 0.4, ease: [0.22, 1, 0.36, 1] }}
+              className="glass-pill rounded-full"
             >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Back to campus
-            </Link>
+              <Link
+                to="/"
+                className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-white/90 transition-colors hover:bg-white/12 hover:text-white"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                Back to campus
+              </Link>
+            </motion.div>
           </div>
         )}
 
-        <div className="glass-auth-panel w-full rounded-[24px] p-6 text-white sm:p-7">
-          <div className="mb-5 flex items-center gap-3">
-            <div className="flex h-9.5 w-9.5 shrink-0 items-center justify-center rounded-xl bg-white/95 p-1.5 shadow-2xs">
+        <motion.div
+          initial={skipCardEntrance ? false : { opacity: 0, y: 14 }}
+          animate={ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
+          transformTemplate={gpuTranslate}
+          transition={{ duration: skipCardEntrance ? 0.01 : 0.44, ease: [0.22, 1, 0.36, 1] }}
+          className="glass-auth-panel relative w-full overflow-hidden rounded-[26px] p-6 text-white sm:p-7"
+        >
+          {/* Subtle top specular light accent */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/45 to-transparent"
+          />
+
+          <div className="mb-5 flex items-center gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/95 p-1.5 shadow-sm ring-1 ring-white/40">
               <img
                 src="/ukh-logo.png"
                 alt="UKH Emblem"
@@ -146,10 +169,10 @@ function AuthSheet({
               />
             </div>
             <div>
-              <h1 className="text-xl font-semibold tracking-[-0.02em] text-white leading-tight">
+              <h1 className="text-xl font-semibold tracking-[-0.025em] text-white leading-tight">
                 {title}
               </h1>
-              <p className="mt-0.5 text-xs text-white/68">{subtitle}</p>
+              <p className="mt-0.5 text-xs text-white/72">{subtitle}</p>
             </div>
           </div>
 
@@ -157,7 +180,7 @@ function AuthSheet({
             <div
               role="tablist"
               aria-label="Authentication mode"
-              className="mb-5 grid grid-cols-2 rounded-xl border border-white/12 bg-black/20 p-1"
+              className="mb-5 grid grid-cols-2 rounded-xl border border-white/15 bg-black/25 p-1 shadow-inner"
             >
               <Link
                 to="/login"
@@ -165,8 +188,8 @@ function AuthSheet({
                 aria-selected={activeTab === 'login'}
                 className={`rounded-lg py-1.5 text-center text-xs font-semibold transition-all duration-200 ${
                   activeTab === 'login'
-                    ? 'bg-white text-slate-950 shadow-2xs'
-                    : 'text-white/72 hover:text-white'
+                    ? 'bg-white text-slate-950 shadow-xs'
+                    : 'text-white/75 hover:text-white'
                 }`}
               >
                 Log in
@@ -177,8 +200,8 @@ function AuthSheet({
                 aria-selected={activeTab === 'register'}
                 className={`rounded-lg py-1.5 text-center text-xs font-semibold transition-all duration-200 ${
                   activeTab === 'register'
-                    ? 'bg-white text-slate-950 shadow-2xs'
-                    : 'text-white/72 hover:text-white'
+                    ? 'bg-white text-slate-950 shadow-xs'
+                    : 'text-white/75 hover:text-white'
                 }`}
               >
                 Sign up
@@ -188,14 +211,14 @@ function AuthSheet({
 
           <motion.div
             key={activeTab ?? title}
-            initial={reducedMotion ? false : { opacity: 0, y: 5 }}
+            initial={reducedMotion ? false : { opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.2, ease: 'easeOut' }}
+            transition={{ duration: 0.18, ease: 'easeOut' }}
           >
             {children}
           </motion.div>
-        </div>
-      </motion.div>
+        </motion.div>
+      </div>
     </div>
   )
 }
