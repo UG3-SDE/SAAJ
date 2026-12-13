@@ -1,5 +1,6 @@
 package edu.ukh.connect.security;
 
+import edu.ukh.connect.repository.UserRepository;
 import edu.ukh.connect.service.AdminService;
 import edu.ukh.connect.service.AuthenticationService;
 import org.springframework.context.annotation.Bean;
@@ -13,6 +14,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.DelegatingSecurityContextRepository;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 
@@ -38,12 +40,15 @@ public class AccountSecurityConfiguration {
 
     @Bean
     SecurityFilterChain accountSecurityFilterChain(HttpSecurity http, AuthenticationManager authenticationManager,
-            SecurityContextRepository securityContexts, HttpSessionCsrfTokenRepository csrfTokens) throws Exception {
+            SecurityContextRepository securityContexts, HttpSessionCsrfTokenRepository csrfTokens,
+            UserRepository users) throws Exception {
         return http
                 .securityMatcher("/", "/about", "/login", "/register", "/logout",
-                        "/admin", "/admin/**", "/clubs", "/clubs/**", "/groups", "/groups/**")
+                        "/forgot-password", "/update-password", "/admin", "/admin/**", "/clubs", "/clubs/**",
+                        "/groups", "/groups/**")
                 .authenticationManager(authenticationManager)
                 .securityContext(context -> context.securityContextRepository(securityContexts))
+                .addFilterAfter(new AccountSessionFilter(users, securityContexts), SecurityContextHolderFilter.class)
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfTokens))
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers("/admin", "/admin/**", "/groups/new").authenticated()
