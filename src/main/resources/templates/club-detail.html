@@ -66,6 +66,20 @@
 
     <section class="panel" aria-label="Club announcements">
         <h2>Club Announcements</h2>
+        <form th:if="${isLeader}" class="stack-form"
+              th:action="@{/clubs/{id}/announcements(id=${club.clubId})}" method="post">
+            <div class="field">
+                <label for="announcementTitle">Announcement title</label>
+                <input id="announcementTitle" type="text" name="title" required>
+            </div>
+            <div class="field">
+                <label for="announcementBody">Announcement body</label>
+                <textarea id="announcementBody" name="body" rows="4" required></textarea>
+            </div>
+            <div class="action-row">
+                <button type="submit" class="btn btn-primary">Publish Announcement</button>
+            </div>
+        </form>
         <p class="muted" th:if="${!isMember}">
             Join this club to view member announcements.
         </p>
@@ -81,6 +95,40 @@
                     <span th:text="${#temporals.format(announcement.createdAt, 'yyyy-MM-dd HH:mm')}">2026-12-09 18:00</span>
                     (Asia/Baghdad)
                 </p>
+                <details th:if="${isLeader}">
+                    <summary>Edit announcement</summary>
+                    <form class="stack-form"
+                          th:action="@{/clubs/{clubId}/announcements/{announcementId}/edit(clubId=${club.clubId},announcementId=${announcement.announcementId})}"
+                          method="post">
+                        <div class="field">
+                            <label th:for="|editAnnouncementTitle-${announcement.announcementId}|">Announcement title</label>
+                            <input th:id="|editAnnouncementTitle-${announcement.announcementId}|"
+                                   type="text" name="title" th:value="${announcement.title}" required>
+                        </div>
+                        <div class="field">
+                            <label th:for="|editAnnouncementBody-${announcement.announcementId}|">Announcement body</label>
+                            <textarea th:id="|editAnnouncementBody-${announcement.announcementId}|"
+                                      name="body" rows="4" th:text="${announcement.body}" required></textarea>
+                        </div>
+                        <div class="action-row">
+                            <button type="submit" class="btn btn-primary">Save Announcement</button>
+                        </div>
+                    </form>
+                </details>
+                <div th:if="${isLeader}">
+                    <button type="button" class="btn btn-danger" onclick="this.nextElementSibling.showModal()">
+                        Delete Announcement
+                    </button>
+                    <dialog aria-label="Confirm announcement deletion">
+                        <p>Permanently delete <strong th:text="${announcement.title}">this announcement</strong>?</p>
+                        <form class="action-row"
+                              th:action="@{/clubs/{clubId}/announcements/{announcementId}/delete(clubId=${club.clubId},announcementId=${announcement.announcementId})}"
+                              method="post">
+                            <button type="submit" class="btn btn-secondary" formmethod="dialog" autofocus>Cancel</button>
+                            <button type="submit" class="btn btn-danger">Confirm Delete</button>
+                        </form>
+                    </dialog>
+                </div>
             </article>
         </div>
     </section>
