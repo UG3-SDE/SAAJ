@@ -1,0 +1,313 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+
+  --color-border: #e2e8f0;
+  --color-input: #e2e8f0;
+  --color-ring: #2563eb;
+  --color-background: #f8fafc;
+  --color-foreground: #0f172a;
+
+  --color-primary: #0b1a36;
+  --color-primary-foreground: #ffffff;
+
+  --color-secondary: #f1f5f9;
+  --color-secondary-foreground: #0f172a;
+
+  --color-destructive: #ef4444;
+  --color-destructive-foreground: #ffffff;
+
+  --color-muted: #f1f5f9;
+  --color-muted-foreground: #64748b;
+
+  --color-accent: #f1f5f9;
+  --color-accent-foreground: #0f172a;
+
+  --color-card: #ffffff;
+  --color-card-foreground: #0f172a;
+
+  --color-sidebar: #ffffff;
+  --color-sidebar-foreground: #0f172a;
+  --color-sidebar-primary: #0b1a36;
+  --color-sidebar-primary-foreground: #ffffff;
+  --color-sidebar-accent: #f1f5f9;
+  --color-sidebar-accent-foreground: #0b1a36;
+  --color-sidebar-border: #e2e8f0;
+
+  /* Restrained UKH Brand & Architectural Tokens */
+  --color-navy-950: #071328;
+  --color-navy-900: #0b1a36;
+  --color-navy-800: #12264c;
+  --color-navy-700: #1b376b;
+
+  --color-brand-500: #3b82f6;
+  --color-brand-600: #2563eb;
+  --color-brand-700: #1d4ed8;
+  --color-brand-800: #1e40af;
+
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+  --radius-3xl: 1.375rem;
+}
+
+:root {
+  --glass-border-light: rgba(255, 255, 255, 0.24);
+  --glass-border-subtle: rgba(255, 255, 255, 0.16);
+  --glass-highlight: inset 0 1px 0 0 rgba(255, 255, 255, 0.22);
+  --ease-cinematic: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+
+html,
+body {
+  min-height: 100%;
+  background-color: #f8fafc;
+  color: #0f172a;
+  font-family: var(--font-sans);
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Spatial Glass Design Tokens — Controlled translucency so UKH photography remains luminous */
+.glass-nav {
+  background: rgba(15, 23, 36, 0.28);
+  -webkit-backdrop-filter: blur(20px) saturate(155%);
+  backdrop-filter: blur(20px) saturate(155%);
+  border: 1px solid var(--glass-border-light);
+  box-shadow:
+    0 10px 30px -10px rgba(8, 15, 28, 0.22),
+    var(--glass-highlight);
+}
+
+.glass-pill {
+  background: rgba(15, 23, 36, 0.34);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
+  backdrop-filter: blur(18px) saturate(155%);
+  border: 1px solid var(--glass-border-light);
+  box-shadow:
+    0 8px 24px -8px rgba(8, 15, 28, 0.28),
+    var(--glass-highlight);
+}
+
+.glass-hero-panel {
+  background: rgba(12, 20, 32, 0.36);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid var(--glass-border-subtle);
+  box-shadow:
+    0 20px 48px -16px rgba(6, 12, 24, 0.38),
+    var(--glass-highlight);
+}
+
+/* Translucent frosted-glass authentication & modal surface — lets the UKH entrance glow softly behind */
+.glass-auth-panel {
+  background: rgba(14, 22, 36, 0.52);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
+  backdrop-filter: blur(28px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow:
+    0 28px 64px -16px rgba(5, 10, 20, 0.52),
+    0 8px 20px -8px rgba(5, 10, 20, 0.28),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.22);
+}
+
+.glass-modal-light {
+  background: rgba(250, 252, 255, 0.84);
+  -webkit-backdrop-filter: blur(28px) saturate(175%);
+  backdrop-filter: blur(28px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    0 28px 64px -18px rgba(7, 16, 32, 0.42),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+}
+
+/* Luminous frosted-glass surfaces for portal panels, timetable, calendar, and cards */
+.glass-surface {
+  background: rgba(255, 255, 255, 0.76);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  backdrop-filter: blur(24px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    0 12px 36px -12px rgba(7, 19, 40, 0.14),
+    0 2px 6px -1px rgba(7, 19, 40, 0.06),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.82);
+}
+
+.glass-surface-subtle {
+  background: rgba(255, 255, 255, 0.58);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: blur(14px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.58);
+  box-shadow:
+    0 4px 16px -6px rgba(7, 19, 40, 0.08),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.75);
+}
+
+.glass-dark-card {
+  background: rgba(10, 20, 38, 0.78);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  backdrop-filter: blur(26px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 20px 48px -16px rgba(5, 10, 22, 0.48),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.2);
+}
+
+/* Avoid redundant nested backdrop-filter layers inside glass panels to keep mobile scrolling smooth */
+.glass-surface .glass-surface-subtle,
+.board-panel .glass-surface-subtle {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+/* Subtle optical text shadow for legible type on airy glass over bright sky */
+.text-spatial {
+  text-shadow: 0 1px 10px rgba(8, 15, 28, 0.28);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* The same courtyard frames the portal behind translucent frosted glass surfaces. */
+.portal {
+  position: relative;
+  isolation: isolate;
+  background: #e8eef5;
+}
+.portal::after {
+  content: '';
+  position: fixed;
+  z-index: -2;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(12, 24, 46, 0.24) 0%, rgba(232, 238, 245, 0.74) 44%, rgba(232, 238, 245, 0.86) 100%),
+    url('/campus/approach.webp') center / cover no-repeat;
+  pointer-events: none;
+}
+.portal:not(.portal-home)::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 250px;
+  background: linear-gradient(#07132899, #07132852 55%, transparent),
+    url('/campus/approach.webp') center / cover;
+}
+.portal-home {
+  overflow-x: clip;
+  background: transparent;
+}
+.campus-board { overflow-wrap: anywhere; }
+.campus-welcome {
+  position: relative;
+  isolation: isolate;
+  color: white;
+  padding: clamp(80px, 13vh, 155px) 0 54px;
+}
+.campus-welcome::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -100px calc(50% - 50vw) -64px;
+  background: linear-gradient(90deg, #071328c9, transparent 82%),
+    linear-gradient(#07132866, transparent 38%, #07132888),
+    url('/campus/approach.webp') center 49% / cover;
+}
+.campus-welcome h1 { max-width: 18ch; text-shadow: 0 2px 24px #06132670; }
+.campus-welcome + * { position: relative; }
+.board-panel {
+  min-width: 0;
+  padding: clamp(20px, 2.4vw, 32px);
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.78);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  backdrop-filter: blur(24px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    0 12px 36px -10px rgba(11, 26, 54, 0.14),
+    0 1px 3px rgba(11, 26, 54, 0.08),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+}
+
+/* Reduce GPU blur cost on narrow mobile screens (declared after .board-panel so cascade applies cleanly) */
+@media (max-width: 767px) {
+  .glass-nav,
+  .glass-pill,
+  .glass-hero-panel,
+  .glass-auth-panel,
+  .glass-modal-light,
+  .glass-surface,
+  .glass-dark-card,
+  .board-panel {
+    -webkit-backdrop-filter: blur(14px) saturate(145%);
+    backdrop-filter: blur(14px) saturate(145%);
+  }
+}
+
+/* Accessible high-contrast fallback when backdrop-filter is unsupported */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-nav,
+  .glass-pill,
+  .glass-hero-panel,
+  .glass-auth-panel,
+  .glass-dark-card {
+    background: rgba(10, 20, 38, 0.94);
+  }
+  .glass-modal-light,
+  .glass-surface,
+  .glass-surface-subtle,
+  .board-panel {
+    background: rgba(255, 255, 255, 0.96);
+  }
+}
+.board-title, .board-row { display:flex; align-items:center; gap:12px; }
+.board-title { border-bottom: 1px solid #e1e7ee; padding-bottom: 18px; }
+.board-title h2 { font-size: clamp(17px, 2vw, 21px); font-weight: 600; letter-spacing: -.03em; }
+.board-title > svg { width: 21px; flex-shrink: 0; }
+.board-title a, .board-empty a { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; color:#18499c; }
+.board-title a { margin-left:auto; white-space:nowrap; }
+.board-title a svg { width:15px; }
+.board-title a:hover, .board-empty a:hover { text-decoration: underline; }
+.board-row { padding: 18px 0; border-bottom: 1px solid #e1e7ee; }
+.board-row:last-child { border:0; padding-bottom:0; }
+.board-empty { padding-top:22px; }
+.board-empty h3 { font-weight:600; }
+.board-empty p { margin-top:6px; color:#475569; font-size:14px; line-height:1.65; max-width:48ch; }
+.board-empty a { margin-top:18px; }
+@media (max-width: 600px) {
+  .campus-welcome { padding-top: 112px; padding-bottom: 36px; }
+  .campus-welcome::before { background-image:linear-gradient(#07132866, #07132822 25%, #071328de 80%), url('/campus/approach.webp'); background-size:cover; background-position:center; }
+  .board-title { flex-wrap:wrap; gap:8px; }
+  .board-row { flex-wrap:wrap; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .campus-welcome::before { animation: campus-arrival 1.4s var(--ease-cinematic); transform-origin:center bottom; }
+  @keyframes campus-arrival { from { transform:scale(1.035); } }
+}
+
+/* Frame the campus above the landing controls on tall phone screens. */
+@media (max-aspect-ratio: 3/4) {
+  [data-campus-stage="landing"] > div:nth-child(-n+2) {
+    bottom: 34%;
+    mask-image: linear-gradient(black 76%, transparent 100%);
+  }
+}

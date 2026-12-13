@@ -5,6 +5,7 @@ import edu.ukh.connect.service.AnnouncementService;
 import java.util.NoSuchElementException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -14,6 +15,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /** Handles browser requests to publish, edit and delete club announcements (US-06). */
 @Controller
+@ConditionalOnProperty(name = "ukh.ui.mode", havingValue = "thymeleaf")
 public class AnnouncementController {
 
     private final AnnouncementService announcements;

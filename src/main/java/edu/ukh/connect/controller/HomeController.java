@@ -6,6 +6,7 @@ import edu.ukh.connect.service.GroupService;
 import java.security.Principal;
 import java.util.List;
 import java.util.Objects;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.GetMapping;
  * Handles the UKH Connect home overview and prototype disclaimer pages (NFR-08).
  */
 @Controller
+@ConditionalOnProperty(name = "ukh.ui.mode", havingValue = "thymeleaf")
 public class HomeController {
 
     private final ClubService clubService;
