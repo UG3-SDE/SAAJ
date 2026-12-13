@@ -10,7 +10,6 @@ import edu.ukh.connect.repository.ParticipantRepository;
 import edu.ukh.connect.repository.UserRepository;
 import edu.ukh.connect.security.AuthenticatedAccountResolver;
 import edu.ukh.connect.service.AdminService;
-import edu.ukh.connect.service.ClubService;
 import edu.ukh.connect.service.GroupService;
 import java.security.Principal;
 import java.time.LocalDateTime;
@@ -22,6 +21,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -44,7 +44,6 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class AdminController {
 
     private final AdminService adminService;
-    private final ClubService clubService;
     private final GroupService groupService;
     private final AnnouncementRepository announcementRepository;
     private final ParticipantRepository participantRepository;
@@ -88,14 +87,12 @@ public class AdminController {
     /** Creates an admin controller with stored account and governance lookups. */
     public AdminController(
             AdminService adminService,
-            ClubService clubService,
             GroupService groupService,
             AnnouncementRepository announcementRepository,
             ParticipantRepository participantRepository,
             UserRepository userRepository,
             AuthenticatedAccountResolver accountResolver) {
         this.adminService = Objects.requireNonNull(adminService, "AdminService cannot be null.");
-        this.clubService = Objects.requireNonNull(clubService, "ClubService cannot be null.");
         this.groupService = Objects.requireNonNull(groupService, "GroupService cannot be null.");
         this.announcementRepository = Objects.requireNonNull(
                 announcementRepository, "AnnouncementRepository cannot be null.");
@@ -181,15 +178,11 @@ public class AdminController {
             Principal principal,
             RedirectAttributes redirectAttributes) {
         Long adminId = requireAuthenticatedAdminId(principal);
-        try {
-            boolean archived = adminService.archiveClub(adminId, clubId);
-            String key = archived ? "successMessage" : "errorMessage";
-            String message = archived ? "Club archived successfully." : "Club is already archived.";
-            redirectAttributes.addFlashAttribute(key, message);
-        } catch (IllegalArgumentException ex) {
-            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
-        }
-        return "redirect:/admin";
+        return executeGovernanceAction(
+                redirectAttributes,
+                () -> adminService.archiveClub(adminId, clubId),
+                "Club archived successfully.",
+                "Club is already archived.");
     }
 
     /** Assigns an existing student as club leader (US-13 AC1); rejects non-admins (403) and missing targets (404). */
@@ -200,17 +193,11 @@ public class AdminController {
             Principal principal,
             RedirectAttributes redirectAttributes) {
         Long adminId = requireAuthenticatedAdminId(principal);
-        try {
-            boolean assigned = adminService.assignClubLeader(adminId, clubId, studentId);
-            String key = assigned ? "successMessage" : "errorMessage";
-            String message = assigned
-                    ? "Club leader assigned."
-                    : "Student is already a leader of this club.";
-            redirectAttributes.addFlashAttribute(key, message);
-        } catch (IllegalArgumentException | IllegalStateException ex) {
-            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
-        }
-        return "redirect:/admin";
+        return executeGovernanceAction(
+                redirectAttributes,
+                () -> adminService.assignClubLeader(adminId, clubId, studentId),
+                "Club leader assigned.",
+                "Student is already a leader of this club.");
     }
 
     /** Removes a student's club leadership (US-13 AC1); rejects non-admins (403) and missing clubs (404). */
@@ -221,17 +208,11 @@ public class AdminController {
             Principal principal,
             RedirectAttributes redirectAttributes) {
         Long adminId = requireAuthenticatedAdminId(principal);
-        try {
-            boolean removed = adminService.removeClubLeader(adminId, clubId, studentId);
-            String key = removed ? "successMessage" : "errorMessage";
-            String message = removed
-                    ? "Club leader removed."
-                    : "Student is not currently a leader of this club.";
-            redirectAttributes.addFlashAttribute(key, message);
-        } catch (IllegalArgumentException ex) {
-            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
-        }
-        return "redirect:/admin";
+        return executeGovernanceAction(
+                redirectAttributes,
+                () -> adminService.removeClubLeader(adminId, clubId, studentId),
+                "Club leader removed.",
+                "Student is not currently a leader of this club.");
     }
 
     /** Directly hides an announcement (US-14); rejects non-admins (403) and missing announcements (404). */
@@ -242,18 +223,11 @@ public class AdminController {
             Principal principal,
             RedirectAttributes redirectAttributes) {
         Long adminId = requireAuthenticatedAdminId(principal);
-        if (announcementRepository.findById(announcementId).isEmpty()) {
-            throw new NoSuchElementException("Announcement not found.");
-        }
-        try {
-            boolean hidden = adminService.hideAnnouncement(adminId, announcementId, reason);
-            String key = hidden ? "successMessage" : "errorMessage";
-            String message = hidden ? "Announcement hidden." : "Announcement is already hidden.";
-            redirectAttributes.addFlashAttribute(key, message);
-        } catch (IllegalArgumentException ex) {
-            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
-        }
-        return "redirect:/admin";
+        return executeGovernanceAction(
+                redirectAttributes,
+                () -> adminService.hideAnnouncement(adminId, announcementId, reason),
+                "Announcement hidden.",
+                "Announcement is already hidden.");
     }
 
     /** Directly cancels an active study group (US-14); rejects non-admins (403) and missing groups (404). */
@@ -264,15 +238,11 @@ public class AdminController {
             Principal principal,
             RedirectAttributes redirectAttributes) {
         Long adminId = requireAuthenticatedAdminId(principal);
-        try {
-            boolean cancelled = adminService.cancelStudyGroup(adminId, groupId, reason);
-            String key = cancelled ? "successMessage" : "errorMessage";
-            String message = cancelled ? "Study group cancelled." : "Study group is already cancelled.";
-            redirectAttributes.addFlashAttribute(key, message);
-        } catch (IllegalArgumentException | IllegalStateException ex) {
-            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
-        }
-        return "redirect:/admin";
+        return executeGovernanceAction(
+                redirectAttributes,
+                () -> adminService.cancelStudyGroup(adminId, groupId, reason),
+                "Study group cancelled.",
+                "Study group is already cancelled.");
     }
 
     /** Directly archives a study group (US-14); rejects non-admins (403) and missing groups (404). */
@@ -283,15 +253,11 @@ public class AdminController {
             Principal principal,
             RedirectAttributes redirectAttributes) {
         Long adminId = requireAuthenticatedAdminId(principal);
-        try {
-            boolean archived = adminService.archiveStudyGroup(adminId, groupId, reason);
-            String key = archived ? "successMessage" : "errorMessage";
-            String message = archived ? "Study group archived." : "Study group is already archived.";
-            redirectAttributes.addFlashAttribute(key, message);
-        } catch (IllegalArgumentException ex) {
-            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
-        }
-        return "redirect:/admin";
+        return executeGovernanceAction(
+                redirectAttributes,
+                () -> adminService.archiveStudyGroup(adminId, groupId, reason),
+                "Study group archived.",
+                "Study group is already archived.");
     }
 
     /** Returns HTTP 403 and the access-denied page for anonymous or non-admin requests. */
@@ -307,6 +273,22 @@ public class AdminController {
     @ExceptionHandler(NoSuchElementException.class)
     public ResponseEntity<String> handleNotFound(NoSuchElementException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ex.getMessage());
+    }
+
+    private String executeGovernanceAction(
+            RedirectAttributes redirectAttributes,
+            BooleanSupplier action,
+            String successMessage,
+            String unchangedMessage) {
+        try {
+            boolean changed = action.getAsBoolean();
+            String key = changed ? "successMessage" : "errorMessage";
+            String message = changed ? successMessage : unchangedMessage;
+            redirectAttributes.addFlashAttribute(key, message);
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/admin";
     }
 
     private Long requireAuthenticatedAdminId(Principal principal) {
@@ -338,7 +320,7 @@ public class AdminController {
         List<AdminClubView> views = new ArrayList<>();
         for (Club club : clubs) {
             List<Student> leaders = students.stream()
-                    .filter(s -> clubService.isLeader(s.getUserId(), club.getClubId()))
+                    .filter(student -> club.isLeader(student.getUserId()))
                     .toList();
             views.add(new AdminClubView(
                     club.getClubId(),
@@ -346,7 +328,7 @@ public class AdminController {
                     club.getCategory(),
                     club.getDescription(),
                     club.isArchived(),
-                    clubService.getMemberCount(club.getClubId()),
+                    club.getMemberCount(),
                     leaders));
         }
         return views;
