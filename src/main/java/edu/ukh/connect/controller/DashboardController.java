@@ -10,7 +10,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Renders announcements and upcoming study groups for the signed-in student (US-06, US-12). */
+/** Renders club activity and upcoming study groups for the signed-in student (US-06, US-12). */
 @Controller
 public class DashboardController {
 
@@ -30,6 +30,7 @@ public class DashboardController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Student sign-in is required."));
         DashboardDetails details = dashboard.getDashboard(studentId);
         model.addAttribute("studentId", studentId);
+        model.addAttribute("joinedClubs", details.clubFeed().joinedClubs());
         model.addAttribute("announcements", details.clubFeed().announcements());
         model.addAttribute("upcomingGroups", details.upcomingGroups());
         return "dashboard";

@@ -98,6 +98,17 @@ class DashboardControllerTest extends DatabaseTest {
     }
 
     @Test
+    void dashboardOffersQuickActionsWhenThereAreNoClubsOrGroups() throws Exception {
+        TestStudent student = registerAndSignIn("Dashboard New Student");
+
+        mockMvc.perform(get("/dashboard").session(student.session()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/clubs\">Browse Clubs</a>")))
+                .andExpect(content().string(containsString("href=\"/groups/new\">Create Study Group</a>")))
+                .andExpect(content().string(containsString("No announcements from your clubs yet.")));
+    }
+
+    @Test
     void publishedAnnouncementReachesTheMembersDashboardAndStaysHiddenFromANonmember() throws Exception {
         TestStudent leader = registerAndSignIn("Dashboard Club Leader");
         TestStudent member = registerAndSignIn("Dashboard Club Member");
@@ -119,11 +130,13 @@ class DashboardControllerTest extends DatabaseTest {
                 .andExpect(content().string(containsString("href=\"/dashboard\"")));
         mockMvc.perform(get("/dashboard").session(member.session()))
                 .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"" + clubPath + "\">Dashboard Test Club</a>")))
                 .andExpect(content().string(containsString(title)))
                 .andExpect(content().string(containsString("&lt;b&gt;Bring your notes&lt;/b&gt;")));
         mockMvc.perform(get("/dashboard").session(outsider.session()).param("studentId", member.id().toString()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("No announcements from your clubs yet.")))
+                .andExpect(content().string(not(containsString("Dashboard Test Club"))))
                 .andExpect(content().string(not(containsString(title))));
     }
 

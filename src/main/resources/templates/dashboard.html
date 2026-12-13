@@ -12,11 +12,22 @@
 <main class="container">
     <h1>Dashboard</h1>
     <a class="btn btn-secondary" th:href="@{/students/{id}(id=${studentId})}">My Profile</a>
+    <section class="panel" aria-labelledby="joined-clubs-heading">
+        <h2 id="joined-clubs-heading">Joined Clubs</h2>
+        <div class="empty-state" th:if="${#lists.isEmpty(joinedClubs)}">
+            <p>You haven’t joined any clubs yet.</p>
+            <a class="btn btn-secondary" th:href="@{/clubs}">Browse Clubs</a>
+        </div>
+        <ul th:unless="${#lists.isEmpty(joinedClubs)}">
+            <li th:each="club : ${joinedClubs}">
+                <a th:href="@{/clubs/{id}(id=${club.clubId})}" th:text="${club.name}">Club name</a>
+            </li>
+        </ul>
+    </section>
     <section class="panel" aria-labelledby="club-announcements-heading">
         <h2 id="club-announcements-heading">Club Announcements</h2>
         <div class="empty-state" th:if="${#lists.isEmpty(announcements)}">
             <p>No announcements from your clubs yet.</p>
-            <a class="btn btn-secondary" th:href="@{/clubs}">Browse Clubs</a>
         </div>
         <div class="stack-list" th:unless="${#lists.isEmpty(announcements)}">
             <article class="list-item" th:each="announcement : ${announcements}">
@@ -32,7 +43,10 @@
     </section>
     <section class="panel" aria-labelledby="upcoming-groups-heading">
         <h2 id="upcoming-groups-heading">Upcoming Study Groups</h2>
-        <p class="empty-state" th:if="${#lists.isEmpty(upcomingGroups)}">You have no upcoming study groups.</p>
+        <div class="empty-state" th:if="${#lists.isEmpty(upcomingGroups)}">
+            <p>You have no upcoming study groups.</p>
+            <a class="btn btn-secondary" th:href="@{/groups/new}">Create Study Group</a>
+        </div>
         <div class="stack-list" th:unless="${#lists.isEmpty(upcomingGroups)}">
             <article class="list-item" th:each="group : ${upcomingGroups}">
                 <h3><a th:href="@{/groups/{id}(id=${group.id})}" th:text="${group.courseTopic}">Group topic</a></h3>
