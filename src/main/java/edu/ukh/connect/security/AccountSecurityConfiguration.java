@@ -45,13 +45,14 @@ public class AccountSecurityConfiguration {
         return http
                 .securityMatcher("/", "/about", "/login", "/register", "/logout",
                         "/forgot-password", "/update-password", "/admin", "/admin/**", "/clubs", "/clubs/**",
-                        "/groups", "/groups/**", "/dashboard")
+                        "/groups", "/groups/**", "/dashboard", "/students/**")
                 .authenticationManager(authenticationManager)
                 .securityContext(context -> context.securityContextRepository(securityContexts))
                 .addFilterAfter(new AccountSessionFilter(users, securityContexts), SecurityContextHolderFilter.class)
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfTokens))
                 .authorizeHttpRequests(requests -> requests
-                        .requestMatchers("/admin", "/admin/**", "/groups/new", "/dashboard").authenticated()
+                        .requestMatchers("/admin", "/admin/**", "/groups/new", "/dashboard", "/students/**")
+                                .authenticated()
                         .requestMatchers(HttpMethod.POST, "/clubs/**", "/groups", "/groups/**").authenticated()
                         .anyRequest().permitAll())
                 .formLogin(login -> login.loginPage("/login")

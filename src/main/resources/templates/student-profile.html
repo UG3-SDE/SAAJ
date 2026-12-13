@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="|${profile.displayName} — UKH Connect|">Student Profile &mdash; UKH Connect</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body>
+<div th:replace="~{fragments/layout :: header}"></div>
+
+<main class="container">
+    <section class="hero">
+        <h1 th:text="${profile.displayName}">Student name</h1>
+        <dl>
+            <dt>Department</dt>
+            <dd th:text="${profile.department}">Engineering</dd>
+            <dt>Year of study</dt>
+            <dd th:text="${profile.yearOfStudy}">2</dd>
+        </dl>
+    </section>
+    <section class="panel" aria-labelledby="courses-heading">
+        <h2 id="courses-heading">Courses</h2>
+        <p th:if="${#lists.isEmpty(profile.courses)}">No courses listed.</p>
+        <ul th:unless="${#lists.isEmpty(profile.courses)}">
+            <li th:each="course : ${profile.courses}" th:text="${course}">Course</li>
+        </ul>
+    </section>
+    <section class="panel" aria-labelledby="interests-heading">
+        <h2 id="interests-heading">Interests</h2>
+        <p th:if="${#lists.isEmpty(profile.interests)}">No interests listed.</p>
+        <ul th:unless="${#lists.isEmpty(profile.interests)}">
+            <li th:each="interest : ${profile.interests}" th:text="${interest}">Interest</li>
+        </ul>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>
