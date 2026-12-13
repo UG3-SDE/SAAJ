@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   AlertTriangle,
+  ArrowRight,
   Bookmark,
   BookmarkCheck,
   CalendarClock,
+  CalendarDays,
   Check,
   Clock,
   Download,
@@ -23,7 +25,7 @@ import {
 import FreeRoomsPanel from '../components/schedules/FreeRoomsPanel'
 import PlanStudyGroupModal from '../components/schedules/PlanStudyGroupModal'
 import { Loading } from '../components/ProtectedRoute'
-import { Notice, btnCls, inputCls } from '../components/ui'
+import { Notice, btnCls } from '../components/ui'
 import { extractErrorMessage } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import {
@@ -716,136 +718,486 @@ export default function Schedules() {
 
   if (metaError && !meta) {
     return (
-      <div>
-        <Notice kind="error">{metaError}</Notice>
-        <button className={btnCls} onClick={() => loadMetaAndPreferences()}>
-          Try again
-        </button>
+      <div className="campus-board space-y-5">
+        <section className="campus-welcome">
+          <p className="inline-flex items-center gap-2 rounded-full border border-white/18 bg-white/[0.08] px-3 py-1 text-[11px] font-semibold uppercase tracking-[.14em] text-white/90">
+            <span className="h-1.5 w-1.5 rounded-full bg-sky-300 shadow-[0_0_8px_rgba(125,211,252,0.85)]" />
+            Academic Timetable · UKH
+          </p>
+          <h1 className="my-4 text-3xl font-semibold tracking-[-.04em] sm:text-4xl lg:text-[46px] lg:leading-[1.08]">
+            Lecture Timetable
+          </h1>
+        </section>
+        <div className="board-panel">
+          <Notice kind="error">{metaError}</Notice>
+          <button type="button" className={btnCls} onClick={() => loadMetaAndPreferences()}>
+            Try again
+          </button>
+        </div>
       </div>
     )
   }
 
-  if (!meta) return <Loading label="Loading lecture timetable…" />
-
-  return (
-    <div className="min-w-0">
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-        <div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold text-navy-900">Lecture Timetable</h1>
-            <span className="inline-flex items-center rounded-full border border-brand-200/80 bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">
-              {meta.termLabel}
-            </span>
-          </div>
-          <p className="mt-1 text-sm text-slate-600">
-            All times in Erbil local time · Unrestricted access to all 10 UKH
-            departments.
+  if (!meta) {
+    return (
+      <div className="campus-board space-y-5">
+        <section className="campus-welcome">
+          <p className="inline-flex items-center gap-2 rounded-full border border-white/18 bg-white/[0.08] px-3 py-1 text-[11px] font-semibold uppercase tracking-[.14em] text-white/90">
+            <span className="h-1.5 w-1.5 rounded-full bg-sky-300 shadow-[0_0_8px_rgba(125,211,252,0.85)]" />
+            Academic Timetable · UKH
           </p>
-        </div>
-
-        {/* Header actions: Plan Study Group + View switcher */}
-        <div className="flex flex-wrap items-center gap-2.5 self-start">
-          <button
-            type="button"
-            onClick={() => {
-              setPlannerLocation('')
-              setPlannerOpen(true)
-            }}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-brand-700"
-          >
-            <Sparkles size={14} />
-            Plan Study Group
-          </button>
-          <div
-            role="group"
-            aria-label="Timetable view"
-            className="glass-surface-subtle inline-flex rounded-xl p-1"
-          >
-            <button
-              type="button"
-              onClick={() => setView('grid')}
-              aria-pressed={view === 'grid'}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                view === 'grid'
-                  ? 'bg-navy-900 text-white shadow-xs'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-navy-900'
-              }`}
-            >
-              <LayoutGrid size={14} />
-              Weekly Grid
-            </button>
-            <button
-              type="button"
-              onClick={() => setView('list')}
-              aria-pressed={view === 'list'}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                view === 'list'
-                  ? 'bg-navy-900 text-white shadow-xs'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-navy-900'
-              }`}
-            >
-              <List size={14} />
-              List
-            </button>
-          </div>
+          <h1 className="my-4 text-3xl font-semibold tracking-[-.04em] sm:text-4xl lg:text-[46px] lg:leading-[1.08]">
+            Lecture Timetable
+          </h1>
+        </section>
+        <div className="board-panel">
+          <Loading label="Loading lecture timetable…" />
         </div>
       </div>
+    )
+  }
 
-      {/* Mode tabs */}
-      <div className="mt-6 flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 text-sm font-medium">
-        <div className="flex min-w-0 max-w-full overflow-x-auto">
-          <button
-            type="button"
-            onClick={() => setTab('browse')}
-            className={`shrink-0 whitespace-nowrap cursor-pointer border-b-2 px-3 py-2 text-xs sm:px-4 sm:text-sm transition ${
-              tab === 'browse'
-                ? 'border-brand-600 text-brand-600'
-                : 'border-transparent text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Browse Timetables
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('mine')}
-            className={`shrink-0 whitespace-nowrap cursor-pointer border-b-2 px-3 py-2 text-xs sm:px-4 sm:text-sm transition ${
-              tab === 'mine'
-                ? 'border-brand-600 text-brand-600'
-                : 'border-transparent text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            My Courses
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('rooms')}
-            className={`shrink-0 whitespace-nowrap cursor-pointer border-b-2 px-3 py-2 text-xs sm:px-4 sm:text-sm transition ${
-              tab === 'rooms'
-                ? 'border-brand-600 text-brand-600'
-                : 'border-transparent text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Free Rooms
-          </button>
+  const selectControlCls =
+    'min-h-[42px] sm:min-h-[38px] w-full cursor-pointer rounded-full border border-slate-200/90 bg-white/95 px-3.5 py-2 text-base sm:text-sm font-medium text-navy-950 shadow-2xs transition hover:border-slate-300 focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-3 focus:ring-brand-500/15 disabled:cursor-not-allowed disabled:bg-slate-100/90 disabled:text-slate-400'
+
+  return (
+    <div className="campus-board space-y-5 min-w-0">
+      {/* Campus Hero Header */}
+      <section className="campus-welcome">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p className="inline-flex items-center gap-2 rounded-full border border-white/18 bg-white/[0.08] px-3 py-1 text-[11px] font-semibold uppercase tracking-[.14em] text-white/90">
+              <span className="h-1.5 w-1.5 rounded-full bg-sky-300 shadow-[0_0_8px_rgba(125,211,252,0.85)]" />
+              {meta.termLabel}
+            </p>
+            <h1 className="my-4 text-3xl font-semibold tracking-[-.04em] sm:text-4xl lg:text-[46px] lg:leading-[1.08]">
+              Lecture Timetable
+            </h1>
+            <p className="max-w-xl text-sm text-white/80 sm:text-[15px]">
+              All times in Erbil local time · Unrestricted access to all {meta.departments.length} UKH
+              departments.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-2.5 text-sm font-semibold">
+              <button
+                type="button"
+                onClick={() => {
+                  setPlannerLocation('')
+                  setPlannerOpen(true)
+                }}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-white px-5 py-2.5 text-navy-950 shadow-[0_10px_28px_-8px_rgba(255,255,255,0.45)] transition hover:bg-slate-50 active:scale-[0.98]"
+              >
+                <Sparkles size={15} />
+                Plan Study Group
+              </button>
+              <Link
+                to="/calendar"
+                className="glass-pill inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-white transition hover:bg-white/15 active:scale-[0.98]"
+              >
+                <CalendarDays size={15} />
+                Academic Calendar <ArrowRight size={15} />
+              </Link>
+            </div>
+          </div>
+
+          <div className="glass-pill grid grid-cols-3 divide-x divide-white/15 rounded-2xl px-1 py-3 text-center sm:min-w-[300px] lg:mb-1">
+            <div className="px-3.5">
+              <p className="text-[10.5px] font-semibold uppercase tracking-[.12em] text-white/65">
+                Depts
+              </p>
+              <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-white">
+                {meta.departments.length}
+              </p>
+            </div>
+            <div className="px-3.5">
+              <p className="text-[10.5px] font-semibold uppercase tracking-[.12em] text-white/65">
+                Sessions
+              </p>
+              <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-white">
+                {showQuickPicker ? meta.totalSessions : sessions.length}
+              </p>
+            </div>
+            <div className="px-3.5">
+              <p className="text-[10.5px] font-semibold uppercase tracking-[.12em] text-white/65">
+                Modules
+              </p>
+              <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-white">
+                {showQuickPicker ? '—' : uniqueModulesCount}
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Unified Frosted Mode & Filter Toolbar */}
+      <div className="glass-surface space-y-4 rounded-3xl p-4 sm:p-5">
+        {/* Top bar: mode tabs + saved cohort jump + view toggle */}
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div
+              role="tablist"
+              aria-label="Timetable sections"
+              className="inline-flex max-w-full overflow-x-auto rounded-full border border-slate-200/90 bg-slate-100/80 p-1 shadow-inner"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'browse'}
+                onClick={() => setTab('browse')}
+                className={`shrink-0 whitespace-nowrap cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  tab === 'browse'
+                    ? 'bg-navy-950 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-navy-950'
+                }`}
+              >
+                Browse Timetables
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'mine'}
+                onClick={() => setTab('mine')}
+                className={`shrink-0 whitespace-nowrap cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  tab === 'mine'
+                    ? 'bg-navy-950 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-navy-950'
+                }`}
+              >
+                My Courses
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'rooms'}
+                onClick={() => setTab('rooms')}
+                className={`shrink-0 whitespace-nowrap cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  tab === 'rooms'
+                    ? 'bg-navy-950 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-navy-950'
+                }`}
+              >
+                Free Rooms
+              </button>
+            </div>
+
+            {isBrowsingOtherThanSaved && savedCohort && (
+              <button
+                type="button"
+                onClick={handleJumpToSavedCohort}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-emerald-200/90 bg-emerald-50/90 px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+              >
+                <BookmarkCheck size={13} />
+                My section: {savedCohort.department}
+                {savedCohort.level ? ` · ${savedCohort.level}` : ''}
+                {savedCohort.major ? ` · ${savedCohort.major}` : ''}
+              </button>
+            )}
+          </div>
+
+          {tab !== 'rooms' && (
+            <div
+              role="group"
+              aria-label="Timetable view"
+              className="inline-flex self-start rounded-full border border-slate-200/90 bg-slate-100/80 p-1 shadow-inner lg:self-auto"
+            >
+              <button
+                type="button"
+                onClick={() => setView('grid')}
+                aria-pressed={view === 'grid'}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  view === 'grid'
+                    ? 'bg-navy-950 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-navy-950'
+                }`}
+              >
+                <LayoutGrid size={13} />
+                Weekly Grid
+              </button>
+              <button
+                type="button"
+                onClick={() => setView('list')}
+                aria-pressed={view === 'list'}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  view === 'list'
+                    ? 'bg-navy-950 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-navy-950'
+                }`}
+              >
+                <List size={13} />
+                List
+              </button>
+            </div>
+          )}
         </div>
 
-        {isBrowsingOtherThanSaved && savedCohort && (
-          <button
-            type="button"
-            onClick={handleJumpToSavedCohort}
-            className="mb-1.5 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
-          >
-            <BookmarkCheck size={13} />
-            My section: {savedCohort.department}
-            {savedCohort.level ? ` · ${savedCohort.level}` : ''}
-            {savedCohort.major ? ` · ${savedCohort.major}` : ''}
-          </button>
+        {/* Timetable filters (when not in Free Rooms tab) */}
+        {tab !== 'rooms' && (
+          <>
+            {/* Mobile-only collapsible filter trigger */}
+            <div className="flex items-center justify-between border-t border-slate-200/70 pt-3.5 sm:hidden">
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen((v) => !v)}
+                aria-expanded={mobileFiltersOpen}
+                className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full border border-slate-200/90 bg-white px-4 py-2 text-xs font-semibold text-navy-950 shadow-2xs"
+              >
+                <Search size={14} aria-hidden="true" />
+                {mobileFiltersOpen ? 'Hide filters' : 'Filters & search'}
+                {[department, level, major, day, searchInput.trim()].filter(Boolean).length > 0 && (
+                  <span className="rounded-full bg-navy-950 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+                    {[department, level, major, day, searchInput.trim()].filter(Boolean).length}
+                  </span>
+                )}
+              </button>
+              {(department || level || major || day || searchInput.trim()) && (
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="cursor-pointer text-xs font-semibold text-brand-700 hover:underline"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+
+            <section
+              aria-label="Timetable filters"
+              className={`border-t border-slate-200/70 pt-4 ${
+                mobileFiltersOpen ? 'block' : 'hidden sm:block'
+              }`}
+            >
+              <form
+                role="search"
+                onSubmit={(e) => e.preventDefault()}
+                className={`grid gap-3 ${
+                  tab === 'browse' ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-1'
+                }`}
+              >
+                {tab === 'browse' && (
+                  <>
+                    <div>
+                      <label
+                        htmlFor="schedule-dept"
+                        className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
+                      >
+                        Department
+                      </label>
+                      <select
+                        id="schedule-dept"
+                        value={department}
+                        onChange={(e) => handleDepartmentChange(e.target.value)}
+                        className={selectControlCls}
+                      >
+                        <option value="">All Departments ({meta.departments.length})</option>
+                        {meta.departments.map((d) => (
+                          <option key={d.code} value={d.code}>
+                            {d.code} — {d.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="schedule-level"
+                        className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
+                      >
+                        Academic Level
+                      </label>
+                      <select
+                        id="schedule-level"
+                        value={level}
+                        onChange={(e) => handleLevelChange(e.target.value)}
+                        disabled={!department}
+                        className={selectControlCls}
+                      >
+                        <option value="">{department ? 'All Levels' : 'Select department first'}</option>
+                        {levelOptions.map((l) => (
+                          <option key={l.level} value={l.level}>
+                            {l.level}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="schedule-major"
+                        className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
+                      >
+                        Major / Section
+                      </label>
+                      <select
+                        id="schedule-major"
+                        value={major}
+                        onChange={(e) => {
+                          setFilterNotice('')
+                          setMajor(e.target.value)
+                        }}
+                        disabled={!level}
+                        className={selectControlCls}
+                      >
+                        <option value="">{level ? 'All Majors / Sections' : 'Select level first'}</option>
+                        {majorOptions.map((m) => (
+                          <option key={m} value={m}>
+                            {m}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </>
+                )}
+
+                <div>
+                  <label
+                    htmlFor="schedule-search"
+                    className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500"
+                  >
+                    Search
+                  </label>
+                  <div className="relative">
+                    <Search
+                      size={15}
+                      className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+                    />
+                    <input
+                      id="schedule-search"
+                      type="search"
+                      placeholder="Module code, name, room, or instructor…"
+                      value={searchInput}
+                      onChange={(e) => setSearchInput(e.target.value)}
+                      className="min-h-[42px] sm:min-h-[38px] w-full rounded-full border border-slate-200/90 bg-white/95 py-2 pl-10 pr-9 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs transition hover:border-slate-300 focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-3 focus:ring-brand-500/15"
+                    />
+                    {searchInput && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchInput('')}
+                        aria-label="Clear search"
+                        className="absolute right-2.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                      >
+                        <X size={13} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </form>
+
+              {/* Day pills + quick actions */}
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-200/70 pt-3.5">
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by day">
+                  <button
+                    type="button"
+                    onClick={() => setDay('')}
+                    aria-pressed={day === ''}
+                    className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                      day === ''
+                        ? 'bg-navy-950 text-white shadow-sm'
+                        : 'border border-slate-200/85 bg-white/85 text-slate-600 hover:bg-white hover:text-navy-950'
+                    }`}
+                  >
+                    All days
+                  </button>
+                  {ACADEMIC_DAYS.map((d) => {
+                    const isToday = d === today
+                    const active = day === d
+                    return (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => setDay(active ? '' : d)}
+                        aria-pressed={active}
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                          active
+                            ? 'bg-navy-950 text-white shadow-sm'
+                            : isToday
+                              ? 'border border-brand-300 bg-brand-50/90 text-navy-950 hover:bg-brand-100/70'
+                              : 'border border-slate-200/85 bg-white/85 text-slate-600 hover:bg-white hover:text-navy-950'
+                        }`}
+                      >
+                        {isToday && (
+                          <span
+                            aria-hidden="true"
+                            className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-sky-300' : 'bg-brand-600'}`}
+                          />
+                        )}
+                        {d}
+                        {isToday ? ' · Today' : ''}
+                      </button>
+                    )
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => setDay(day === 'appointment' ? '' : 'appointment')}
+                    aria-pressed={day === 'appointment'}
+                    className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                      day === 'appointment'
+                        ? 'bg-navy-950 text-white shadow-sm'
+                        : 'border border-slate-200/85 bg-white/85 text-slate-600 hover:bg-white hover:text-navy-950'
+                    }`}
+                  >
+                    By appointment
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {tab === 'browse' && department && (
+                    <button
+                      type="button"
+                      disabled={savingPref}
+                      onClick={handleToggleSaveCohort}
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition disabled:opacity-60 ${
+                        isCurrentCohortSaved
+                          ? 'border border-emerald-200/90 bg-emerald-50/90 text-emerald-800 hover:bg-emerald-100'
+                          : 'border border-slate-200/90 bg-white text-navy-950 shadow-2xs hover:border-slate-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      {isCurrentCohortSaved ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
+                      {isCurrentCohortSaved ? 'Saved as my section' : 'Save as my section'}
+                    </button>
+                  )}
+                  {!showQuickPicker && scheduledSessions.length > 0 && (
+                    <button
+                      type="button"
+                      disabled={exporting}
+                      onClick={handleExportCalendar}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200/90 bg-white px-3.5 py-1.5 text-xs font-semibold text-navy-950 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-60"
+                    >
+                      <Download size={13} />
+                      {exporting
+                        ? 'Exporting…'
+                        : day || debouncedSearch.trim()
+                          ? 'Export filtered .ics'
+                          : 'Export .ics'}
+                    </button>
+                  )}
+                  {tab === 'browse' && department && (
+                    <button
+                      type="button"
+                      onClick={handleCopyShareLink}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200/90 bg-white px-3.5 py-1.5 text-xs font-semibold text-navy-950 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50"
+                    >
+                      {copiedLink ? <Check size={13} className="text-emerald-600" /> : <Link2 size={13} />}
+                      {copiedLink ? 'Link copied' : 'Share link'}
+                    </button>
+                  )}
+                  {(hasActiveFilters || browseAll) && (
+                    <button
+                      type="button"
+                      onClick={handleResetFilters}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/80 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-navy-950"
+                    >
+                      <RotateCcw size={13} />
+                      Reset
+                    </button>
+                  )}
+                </div>
+              </div>
+            </section>
+          </>
         )}
       </div>
 
       {filterNotice && (
-        <div className="mt-3">
+        <div className="board-panel py-4">
           <Notice kind="error">{filterNotice}</Notice>
         </div>
       )}
@@ -853,297 +1205,63 @@ export default function Schedules() {
       {exportNotice && (
         <div
           role="status"
-          className="mt-3 rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-xs font-medium text-brand-900"
+          className="rounded-2xl border border-brand-200/80 bg-white/95 px-4 py-3 text-xs font-medium text-brand-900 shadow-xs"
         >
           {exportNotice}
         </div>
       )}
 
-      {/* Free Rooms Finder tab OR Timetable Filters + Grid/List */}
+      {/* Free Rooms Finder tab OR Timetable Content */}
       {tab === 'rooms' ? (
-        <FreeRoomsPanel
-          onPlanInRoom={(roomLabel) => {
-            setPlannerLocation(roomLabel)
-            setPlannerOpen(true)
-          }}
-        />
-      ) : (
-        <>
-          {/* Mobile-only collapsible filter trigger */}
-          <div className="mt-4 flex items-center justify-between sm:hidden">
-            <button
-              type="button"
-              onClick={() => setMobileFiltersOpen((v) => !v)}
-              aria-expanded={mobileFiltersOpen}
-              className="glass-surface-subtle inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold text-navy-950"
-            >
-              <Search size={14} aria-hidden="true" />
-              {mobileFiltersOpen ? 'Hide filters' : 'Filters & search'}
-              {[department, level, major, day, searchInput.trim()].filter(Boolean).length > 0 && (
-                <span className="rounded-full bg-navy-950 px-2 py-0.5 text-[10px] font-bold text-white">
-                  {[department, level, major, day, searchInput.trim()].filter(Boolean).length}
-                </span>
-              )}
-            </button>
-            {(department || level || major || day || searchInput.trim()) && (
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="cursor-pointer text-xs font-semibold text-brand-700 hover:underline"
-              >
-                Reset
-              </button>
-            )}
-          </div>
-
-          {/* Filter panel (always visible on sm+; toggleable on narrow phones) */}
-          <section
-            aria-label="Timetable filters"
-            className={`glass-surface-subtle mt-3 rounded-2xl p-4 sm:mt-4 ${
-              mobileFiltersOpen ? 'block' : 'hidden sm:block'
-            }`}
-          >
-        <form
-          role="search"
-          onSubmit={(e) => e.preventDefault()}
-          className={`grid gap-3 ${
-            tab === 'browse' ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-1'
-          }`}
-        >
-          {tab === 'browse' && (
-            <>
-              <div>
-                <label htmlFor="schedule-dept" className="block text-xs font-semibold text-slate-700">
-                  Department
-                </label>
-                <select
-                  id="schedule-dept"
-                  value={department}
-                  onChange={(e) => handleDepartmentChange(e.target.value)}
-                  className={inputCls}
-                >
-                  <option value="">All Departments ({meta.departments.length})</option>
-                  {meta.departments.map((d) => (
-                    <option key={d.code} value={d.code}>
-                      {d.code} — {d.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="schedule-level" className="block text-xs font-semibold text-slate-700">
-                  Academic Level
-                </label>
-                <select
-                  id="schedule-level"
-                  value={level}
-                  onChange={(e) => handleLevelChange(e.target.value)}
-                  disabled={!department}
-                  className={`${inputCls} disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400`}
-                >
-                  <option value="">{department ? 'All Levels' : 'Select department first'}</option>
-                  {levelOptions.map((l) => (
-                    <option key={l.level} value={l.level}>
-                      {l.level}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="schedule-major" className="block text-xs font-semibold text-slate-700">
-                  Major / Section
-                </label>
-                <select
-                  id="schedule-major"
-                  value={major}
-                  onChange={(e) => {
-                    setFilterNotice('')
-                    setMajor(e.target.value)
-                  }}
-                  disabled={!level}
-                  className={`${inputCls} disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400`}
-                >
-                  <option value="">{level ? 'All Majors / Sections' : 'Select level first'}</option>
-                  {majorOptions.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </>
-          )}
-
-          <div>
-            <label htmlFor="schedule-search" className="block text-xs font-semibold text-slate-700">
-              Search
-            </label>
-            <div className="relative">
-              <Search
-                size={15}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-              <input
-                id="schedule-search"
-                type="search"
-                placeholder="Module code, name, room, or instructor…"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                className={`${inputCls} pl-9`}
-              />
-            </div>
-          </div>
-        </form>
-
-        {/* Day pills + quick actions */}
-        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by day">
-            <button
-              type="button"
-              onClick={() => setDay('')}
-              aria-pressed={day === ''}
-              className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition ${
-                day === ''
-                  ? 'bg-navy-900 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-              }`}
-            >
-              All days
-            </button>
-            {ACADEMIC_DAYS.map((d) => {
-              const isToday = d === today
-              const active = day === d
-              return (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => setDay(active ? '' : d)}
-                  aria-pressed={active}
-                  className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition ${
-                    active
-                      ? 'bg-brand-600 text-white'
-                      : isToday
-                        ? 'border border-brand-300 bg-brand-50 text-brand-700 hover:bg-brand-100'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  {d}
-                  {isToday ? ' · Today' : ''}
-                </button>
-              )
-            })}
-            <button
-              type="button"
-              onClick={() => setDay(day === 'appointment' ? '' : 'appointment')}
-              aria-pressed={day === 'appointment'}
-              className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition ${
-                day === 'appointment'
-                  ? 'bg-brand-600 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-              }`}
-            >
-              By appointment
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {tab === 'browse' && department && (
-              <button
-                type="button"
-                disabled={savingPref}
-                onClick={handleToggleSaveCohort}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition disabled:opacity-60 ${
-                  isCurrentCohortSaved
-                    ? 'border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                    : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                {isCurrentCohortSaved ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
-                {isCurrentCohortSaved ? 'Saved as my section' : 'Save as my section'}
-              </button>
-            )}
-            {!showQuickPicker && scheduledSessions.length > 0 && (
-              <button
-                type="button"
-                disabled={exporting}
-                onClick={handleExportCalendar}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
-              >
-                <Download size={13} />
-                {exporting
-                  ? 'Exporting…'
-                  : day || debouncedSearch.trim()
-                    ? 'Export filtered .ics'
-                    : 'Export .ics'}
-              </button>
-            )}
-            {tab === 'browse' && department && (
-              <button
-                type="button"
-                onClick={handleCopyShareLink}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-              >
-                {copiedLink ? <Check size={13} className="text-emerald-600" /> : <Link2 size={13} />}
-                {copiedLink ? 'Link copied' : 'Share link'}
-              </button>
-            )}
-            {(hasActiveFilters || browseAll) && (
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-              >
-                <RotateCcw size={13} />
-                Reset
-              </button>
-            )}
-          </div>
+        <div className="board-panel">
+          <FreeRoomsPanel
+            onPlanInRoom={(roomLabel) => {
+              setPlannerLocation(roomLabel)
+              setPlannerOpen(true)
+            }}
+          />
         </div>
-      </section>
-
-      {/* Quick department picker on first visit when no filter is selected */}
-      {showQuickPicker ? (
-        <section
-          aria-label="Choose your department"
-          className="mt-5 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs"
-        >
+      ) : showQuickPicker ? (
+        <section aria-label="Choose your department" className="board-panel">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-            <div>
-              <h2 className="flex items-center gap-2 text-base font-bold text-navy-900">
-                <GraduationCap size={18} className="text-brand-600" />
-                Pick your department to view your timetable
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-600">
-                You can freely browse any UKH department, level, or section. Save your own section
-                once to personalize your Dashboard and My Courses.
-              </p>
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-navy-950/10 bg-navy-950/[0.045] text-navy-950">
+                <GraduationCap size={18} />
+              </div>
+              <div>
+                <h2 className="font-display text-base font-semibold tracking-tight text-navy-950">
+                  Pick your department to view your timetable
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  Browse any UKH department, level, or section. Save your section once to
+                  personalize your Dashboard, Academic Calendar, and My Courses.
+                </p>
+              </div>
             </div>
             <button
               type="button"
               onClick={() => setBrowseAll(true)}
-              className="self-start cursor-pointer rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 sm:self-auto"
+              className="self-start cursor-pointer rounded-full border border-slate-200/90 bg-white px-4 py-2 text-xs font-semibold text-navy-950 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 sm:self-auto"
             >
               Browse all {meta.totalSessions} sessions
             </button>
           </div>
 
-          <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {meta.departments.map((d) => (
               <button
                 key={d.code}
                 type="button"
                 onClick={() => handleDepartmentChange(d.code)}
-                className="group flex cursor-pointer flex-col items-start rounded-xl border border-slate-200/90 bg-slate-50/70 p-3.5 text-left transition hover:border-brand-400 hover:bg-white hover:shadow-xs"
+                className="group flex cursor-pointer flex-col items-start rounded-2xl border border-slate-200/85 bg-white/95 p-4 text-left shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-navy-950/25 hover:bg-white hover:shadow-md"
               >
-                <span className="rounded-md bg-navy-900 px-2 py-0.5 text-xs font-bold tracking-wide text-white transition group-hover:bg-brand-600">
+                <span className="rounded-lg border border-navy-950/10 bg-navy-950/[0.05] px-2.5 py-1 font-mono text-xs font-bold tracking-wide text-navy-950 transition-colors group-hover:border-navy-950 group-hover:bg-navy-950 group-hover:text-white">
                   {d.code}
                 </span>
-                <span className="mt-2 line-clamp-2 text-xs font-semibold text-slate-900">
+                <span className="mt-3 line-clamp-2 text-[13px] font-semibold leading-snug text-navy-950">
                   {d.name}
                 </span>
-                <span className="mt-1 text-[11px] text-slate-500">
+                <span className="mt-1.5 font-mono text-[11px] text-slate-500">
                   {d.levels.length} {d.levels.length === 1 ? 'level' : 'levels'}
                 </span>
               </button>
@@ -1151,13 +1269,13 @@ export default function Schedules() {
           </div>
         </section>
       ) : (
-        <>
+        <div className="space-y-4">
           {/* Pinned sections management bar in My Courses */}
           {tab === 'mine' && pinnedSessionIds.length > 0 && !loadingSessions && (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand-200/80 bg-brand-50/60 px-4 py-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand-200/80 bg-white/95 px-4 py-3 text-xs shadow-xs">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex items-center gap-1 font-semibold text-brand-900">
-                  <Pin size={13} />
+                <span className="inline-flex items-center gap-1 font-semibold text-navy-950">
+                  <Pin size={13} className="text-brand-600" />
                   Pinned sections:
                 </span>
                 {pinnedModulesSummary.length > 0 ? (
@@ -1168,7 +1286,7 @@ export default function Schedules() {
                       disabled={savingPref}
                       onClick={() => handleUnpinCourse(pm.code)}
                       aria-label={`Unpin ${pm.code}`}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-brand-200 bg-white px-2.5 py-0.5 font-medium text-brand-800 hover:bg-brand-100 disabled:opacity-60"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-brand-200 bg-brand-50/70 px-2.5 py-0.5 font-medium text-brand-800 hover:bg-brand-100 disabled:opacity-60"
                     >
                       {pm.label}
                       <X size={11} />
@@ -1190,7 +1308,7 @@ export default function Schedules() {
           )}
 
           {resultsTruncated && !loadingSessions && (
-            <div className="mt-3">
+            <div className="board-panel py-4">
               <Notice kind="error">
                 Results exceeded the safety page limit and are truncated. Conflict detection and
                 calendar export are disabled until you narrow your filters.
@@ -1202,7 +1320,7 @@ export default function Schedules() {
           {tab === 'mine' && ambiguousCourses.length > 0 && !loadingSessions && (
             <section
               aria-label="Resolve multiple sections"
-              className="mt-4 rounded-2xl border border-amber-200 bg-amber-50/80 p-4"
+              className="rounded-2xl border border-amber-200 bg-amber-50/95 p-4 shadow-xs"
             >
               <p className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
                 <Pin size={14} />
@@ -1240,37 +1358,10 @@ export default function Schedules() {
             </section>
           )}
 
-          {/* Summary & conflict banner */}
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-            <p>
-              {loadingSessions ? (
-                'Updating timetable…'
-              ) : (
-                <>
-                  Showing <strong className="text-slate-900">{sessions.length}</strong>{' '}
-                  {sessions.length === 1 ? 'session' : 'sessions'} across{' '}
-                  <strong className="text-slate-900">{uniqueModulesCount}</strong>{' '}
-                  {uniqueModulesCount === 1 ? 'module' : 'modules'}
-                  {tab === 'browse' && !hasActiveFilters ? ` (of ${meta.totalSessions} total)` : ''}
-                </>
-              )}
-            </p>
-            {hasMore && !loadingSessions && (
-              <button
-                type="button"
-                disabled={loadingMore}
-                onClick={handleLoadMore}
-                className="cursor-pointer font-semibold text-brand-700 hover:underline disabled:opacity-60"
-              >
-                {loadingMore ? 'Loading more sessions…' : 'Load more sessions →'}
-              </button>
-            )}
-          </div>
-
           {conflictIds.size > 0 && !loadingSessions && (
             <div
               role="status"
-              className="mt-3 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900"
+              className="flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50/95 px-4 py-3 text-xs font-medium text-amber-900 shadow-xs"
             >
               <AlertTriangle size={16} className="shrink-0 text-amber-600" />
               <span>
@@ -1282,46 +1373,77 @@ export default function Schedules() {
 
           {/* Results area */}
           {sessionsError ? (
-            <div className="mt-4">
+            <div className="board-panel">
               <Notice kind="error">{sessionsError}</Notice>
-              <button className={btnCls} onClick={() => loadFirstPage()}>
+              <button type="button" className={btnCls} onClick={() => loadFirstPage()}>
                 Try again
               </button>
             </div>
           ) : loadingSessions ? (
-            <div className="mt-6">
+            <div className="board-panel">
               <Loading label="Loading lecture sessions…" />
             </div>
           ) : sessions.length === 0 ? (
-            <div className="glass-surface-subtle mt-6 rounded-2xl border-dashed border-slate-300/80 p-8 text-center">
-              <CalendarClock size={28} className="mx-auto text-slate-400" />
-              <p className="mt-3 font-semibold text-navy-900">
-                {tab === 'mine'
-                  ? 'No lectures matched your profile courses'
-                  : 'No lecture sessions match these filters'}
-              </p>
-              <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
-                {tab === 'mine'
-                  ? 'Add your UKH module codes (for example, CSE301 or ENG101) to your student profile so your personal timetable appears here automatically.'
-                  : 'Try broadening your department, level, day, or search keywords.'}
-              </p>
-              <div className="mt-4 flex flex-wrap justify-center gap-2">
-                {tab === 'mine' ? (
-                  <Link to="/account/edit" className={btnCls}>
-                    Update my courses
-                  </Link>
-                ) : (
-                  <button type="button" onClick={handleResetFilters} className={btnCls}>
-                    Reset filters
-                  </button>
-                )}
+            <div className="board-panel">
+              <div className="board-empty mt-0 text-center">
+                <CalendarClock size={26} className="mx-auto text-slate-400" />
+                <h2 className="mt-3 text-base font-semibold text-navy-950">
+                  {tab === 'mine'
+                    ? 'No lectures matched your profile courses'
+                    : 'No lecture sessions match these filters'}
+                </h2>
+                <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-600">
+                  {tab === 'mine'
+                    ? 'Add your UKH module codes (for example, CSE301 or ENG101) to your student profile so your personal timetable appears here automatically.'
+                    : 'Try broadening your department, level, day, or search keywords.'}
+                </p>
+                <div className="mt-4 flex flex-wrap justify-center gap-2">
+                  {tab === 'mine' ? (
+                    <Link
+                      to="/account/edit"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-navy-950 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-navy-800"
+                    >
+                      Update my courses
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleResetFilters}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-navy-950 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-navy-800"
+                    >
+                      <RotateCcw size={13} />
+                      Reset filters
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           ) : (
             <>
+              {/* Summary strip */}
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-600">
+                <p>
+                  Showing <strong className="font-mono tabular-nums text-navy-950">{sessions.length}</strong>{' '}
+                  {sessions.length === 1 ? 'session' : 'sessions'} across{' '}
+                  <strong className="font-mono tabular-nums text-navy-950">{uniqueModulesCount}</strong>{' '}
+                  {uniqueModulesCount === 1 ? 'module' : 'modules'}
+                  {tab === 'browse' && !hasActiveFilters ? ` (of ${meta.totalSessions} total)` : ''}
+                </p>
+                {hasMore && (
+                  <button
+                    type="button"
+                    disabled={loadingMore}
+                    onClick={handleLoadMore}
+                    className="cursor-pointer font-semibold text-brand-700 hover:underline disabled:opacity-60"
+                  >
+                    {loadingMore ? 'Loading more sessions…' : 'Load more sessions →'}
+                  </button>
+                )}
+              </div>
+
               {/* Scheduled Weekly Grid or List */}
               {day !== 'appointment' && scheduledSessions.length > 0 && (
-                <div className="mt-4">
+                <div>
                   {view === 'grid' ? (
                     <div
                       className={`grid gap-3 ${
@@ -1340,33 +1462,57 @@ export default function Schedules() {
                           <section
                             key={d}
                             aria-label={DAY_LABELS[d]}
-                            className={`glass-surface-subtle flex min-w-0 flex-col rounded-2xl ${
+                            className={`relative flex min-w-0 flex-col overflow-hidden rounded-[22px] border bg-white/92 shadow-[0_12px_30px_-16px_rgba(7,19,40,0.12),0_2px_6px_-2px_rgba(7,19,40,0.04)] ring-1 backdrop-blur-xl ${
                               isToday
-                                ? 'border-brand-300 ring-1 ring-brand-200/70'
-                                : ''
+                                ? 'border-brand-200/80 ring-brand-500/15'
+                                : 'border-white/80 ring-slate-900/[0.06]'
                             }`}
                           >
+                            {isToday && (
+                              <span
+                                aria-hidden="true"
+                                className="absolute inset-x-0 top-0 h-[2.5px] bg-brand-600"
+                              />
+                            )}
                             <header
-                              className={`flex items-center justify-between rounded-t-2xl px-3.5 py-2.5 text-white ${
-                                isToday ? 'bg-brand-700' : 'bg-navy-900'
+                              className={`flex items-center justify-between gap-2 border-b px-3.5 py-3 ${
+                                isToday
+                                  ? 'border-brand-200/70 bg-brand-50/45'
+                                  : 'border-slate-200/75 bg-slate-50/75'
                               }`}
                             >
-                              <div className="flex items-center gap-1.5">
-                                <h2 className="text-sm font-semibold">{DAY_LABELS[d]}</h2>
+                              <div className="flex min-w-0 items-center gap-1.5">
+                                <h2
+                                  className={`truncate font-display text-[13.5px] font-semibold tracking-tight ${
+                                    isToday ? 'text-navy-950' : 'text-navy-900'
+                                  }`}
+                                >
+                                  {DAY_LABELS[d]}
+                                </h2>
                                 {isToday && (
-                                  <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
+                                  <span className="shrink-0 rounded-full bg-brand-600/12 px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-brand-700">
                                     Today
                                   </span>
                                 )}
                               </div>
-                              <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs font-medium">
+                              <span
+                                className={`inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 font-mono text-[11px] font-semibold tabular-nums ${
+                                  isToday
+                                    ? 'bg-navy-950 text-white'
+                                    : dayItems.length > 0
+                                      ? 'bg-slate-200/80 text-navy-950'
+                                      : 'bg-slate-100 text-slate-400'
+                                }`}
+                              >
                                 {dayItems.length}
                               </span>
                             </header>
 
                             <div className="flex flex-1 flex-col gap-2.5 p-2.5">
                               {dayItems.length === 0 ? (
-                                <p className="py-6 text-center text-xs text-slate-400">No lectures</p>
+                                <p className="py-8 text-center text-[11px] font-medium text-slate-400">
+                                  No lectures
+                                </p>
                               ) : (
                                 dayItems.map((s) => (
                                   <SessionCard
@@ -1385,7 +1531,7 @@ export default function Schedules() {
                     </div>
                   ) : (
                     <ul
-                      className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+                      className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3"
                       aria-label="Lecture sessions list"
                     >
                       {scheduledSessions.map((s) => (
@@ -1405,12 +1551,12 @@ export default function Schedules() {
 
               {/* Bottom Load More button for >200 result sets */}
               {hasMore && (
-                <div className="mt-5 flex justify-center">
+                <div className="flex justify-center pt-1">
                   <button
                     type="button"
                     disabled={loadingMore}
                     onClick={handleLoadMore}
-                    className={btnCls}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-navy-950 px-5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-navy-800 disabled:opacity-60"
                   >
                     {loadingMore ? 'Loading more…' : 'Load more sessions'}
                   </button>
@@ -1419,17 +1565,17 @@ export default function Schedules() {
 
               {/* By appointment / flexible sessions */}
               {appointmentSessions.length > 0 && (
-                <section className="mt-6" aria-label="By appointment sessions">
-                  <div className="mb-3 flex items-center justify-between">
+                <section className="board-panel" aria-label="By appointment sessions">
+                  <div className="mb-4 flex items-center justify-between border-b border-slate-200/75 pb-3.5">
                     <div>
-                      <h2 className="text-base font-bold text-navy-900">
+                      <h2 className="font-display text-base font-semibold tracking-tight text-navy-950">
                         By Appointment &amp; Flexible Modules
                       </h2>
-                      <p className="text-xs text-slate-500">
+                      <p className="mt-0.5 text-xs text-slate-500">
                         Theses, dissertations, internships, and individually scheduled electives.
                       </p>
                     </div>
-                    <span className="rounded-full bg-slate-200/80 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                    <span className="rounded-full bg-slate-100 px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-navy-950">
                       {appointmentSessions.length}
                     </span>
                   </div>
@@ -1449,9 +1595,7 @@ export default function Schedules() {
               )}
             </>
           )}
-        </>
-      )}
-        </>
+        </div>
       )}
 
       <PlanStudyGroupModal
@@ -1491,22 +1635,22 @@ function SessionCard({
 
   return (
     <article
-      className={`flex h-full flex-col justify-between rounded-xl border p-3 transition ${
+      className={`flex h-full flex-col justify-between rounded-2xl border border-l-[3px] p-3 transition-all duration-150 ${
         conflict
-          ? 'border-amber-300 bg-amber-50/70'
-          : 'border-slate-200/90 bg-slate-50/60 hover:border-brand-300 hover:bg-white'
+          ? 'border-amber-200 border-l-amber-500 bg-amber-50/75'
+          : 'border-slate-200/80 border-l-brand-600 bg-white/95 shadow-2xs hover:border-slate-300 hover:border-l-navy-950 hover:shadow-xs'
       }`}
     >
       <div>
         <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
-          <span className="inline-flex items-center gap-1 font-semibold text-navy-900">
-            <Clock size={12} className="shrink-0 text-brand-600" />
+          <span className="inline-flex items-center gap-1 font-mono text-[11.5px] font-semibold tabular-nums text-navy-950">
+            <Clock size={11.5} className="shrink-0 text-brand-600" />
             {showDay && session.day ? `${session.day} · ` : ''}
             {timeLabel}
           </span>
           {session.room && (
-            <span className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 font-semibold text-slate-700 ring-1 ring-slate-200">
-              <MapPin size={11} className="shrink-0 text-slate-500" />
+            <span className="inline-flex items-center gap-1 rounded-full border border-slate-200/85 bg-slate-50/90 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
+              <MapPin size={10.5} className="shrink-0 text-slate-400" />
               {session.room}
             </span>
           )}
@@ -1514,39 +1658,39 @@ function SessionCard({
 
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {session.moduleCode && (
-            <span className="rounded-md bg-brand-600/10 px-1.5 py-0.5 text-[11px] font-bold tracking-tight text-brand-700">
+            <span className="rounded-md border border-brand-200/70 bg-brand-50/90 px-1.5 py-0.5 font-mono text-[10.5px] font-bold tracking-tight text-brand-700">
               {session.moduleCode}
             </span>
           )}
           {session.credits && (
-            <span className="rounded-md bg-slate-200/70 px-1.5 py-0.5 text-[11px] font-medium text-slate-700">
+            <span className="font-mono text-[10.5px] font-medium text-slate-500">
               {session.credits} cr
             </span>
           )}
           {showSection && (
-            <span className="rounded-md bg-navy-900/8 px-1.5 py-0.5 text-[11px] font-medium text-navy-900">
+            <span className="rounded-md bg-navy-950/[0.06] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-navy-900">
               {session.departmentCode} · {session.level}
               {session.major && session.major !== session.departmentCode ? ` · ${session.major}` : ''}
             </span>
           )}
           {conflict && (
-            <span className="inline-flex items-center gap-1 rounded-md bg-amber-200/80 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900">
-              <AlertTriangle size={11} />
+            <span className="inline-flex items-center gap-1 rounded-md bg-amber-200/80 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-900">
+              <AlertTriangle size={10.5} />
               Overlap
             </span>
           )}
         </div>
 
         <h3
-          className={`mt-2 font-semibold leading-snug text-slate-900 ${
+          className={`mt-2 font-semibold leading-snug tracking-tight text-navy-950 ${
             compact ? 'text-[13px]' : 'text-sm'
           }`}
         >
           {session.moduleName}
         </h3>
 
-        <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-600">
-          <User size={12} className="shrink-0 text-slate-400" />
+        <p className="mt-1.5 flex items-center gap-1.5 text-[11.5px] text-slate-500">
+          <User size={11.5} className="shrink-0 text-slate-400" />
           <span className="truncate" title={session.moduleLeader}>
             {session.moduleLeader || 'TBA'}
           </span>

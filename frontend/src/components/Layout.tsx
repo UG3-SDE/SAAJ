@@ -3,7 +3,7 @@ import CampusNav from './CampusNav'
 
 export default function Layout() {
   const { pathname } = useLocation()
-  const home = /^\/(dashboard|calendar|clubs)\/?$/i.test(pathname)
+  const home = /^\/(dashboard|calendar|schedules|clubs|study-groups)\/?$/i.test(pathname)
   return (
     <div className={'portal min-h-dvh px-2.5 pt-3.5 sm:px-6 sm:pt-5' + (home ? ' portal-home' : '')}>
       <div className="mx-auto max-w-6xl">
