@@ -1,0 +1,151 @@
+package edu.ukh.connect.controller;
+
+import edu.ukh.connect.DatabaseTest;
+import edu.ukh.connect.model.Student;
+import edu.ukh.connect.repository.AnnouncementRepository;
+import edu.ukh.connect.service.AdminService;
+import edu.ukh.connect.service.AuthenticationService;
+import edu.ukh.connect.service.ClubService;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/** Verifies the US-06 publish form, club scope, and visibility in the club feed. */
+@AutoConfigureMockMvc
+class AnnouncementControllerTest extends DatabaseTest {
+
+    private static final String TITLE = "Workshop reminder";
+    private static final String BODY = "Bring your notes to the workshop.";
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private AdminService adminService;
+
+    @Autowired
+    private ClubService clubService;
+
+    @Autowired
+    private AuthenticationService authenticationService;
+
+    @Autowired
+    private AnnouncementRepository announcements;
+
+    @Autowired
+    private JdbcTemplate sql;
+
+    private Long adminId;
+    private Long clubId;
+    private TestStudent leader;
+    private TestStudent member;
+
+    @BeforeEach
+    void createClubWithLeaderAndMember() {
+        adminId = sql.queryForObject("select user_id from administrators", Long.class);
+        clubId = adminService.createClub(adminId, "Publishing Club " + UUID.randomUUID(),
+                "Engineering", "Weekly workshops").getClubId();
+        leader = registerStudent("Publishing Leader");
+        member = registerStudent("Club Member");
+        assertTrue(adminService.assignClubLeader(adminId, clubId, leader.id()));
+        assertTrue(clubService.joinClub(member.id(), clubId).isSuccess());
+    }
+
+    @Test
+    void assignedLeaderPublishesFromClubPageAndMembersSeeAnnouncement() throws Exception {
+        mockMvc.perform(get(clubPath()).with(user(leader.email()).roles("STUDENT")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Publish Announcement")))
+                .andExpect(content().string(containsString("action=\"" + publishPath() + "\"")));
+
+        long countBeforePublish = announcements.count();
+        mockMvc.perform(post(publishPath()).with(user(leader.email()).roles("STUDENT")).with(csrf())
+                        .param("title", TITLE).param("body", BODY))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(clubPath()))
+                .andExpect(flash().attribute("successMessage", "Announcement published."));
+        assertEquals(countBeforePublish + 1, announcements.count());
+
+        mockMvc.perform(get(clubPath()).with(user(member.email()).roles("STUDENT")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(TITLE)))
+                .andExpect(content().string(containsString(BODY)))
+                .andExpect(content().string(not(containsString("Publish Announcement"))));
+
+        mockMvc.perform(get(clubPath()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString(TITLE))))
+                .andExpect(content().string(not(containsString(BODY))));
+    }
+
+    @Test
+    void rejectsAnOrdinaryMemberAndALeaderOfAnotherClub() throws Exception {
+        long countBeforeAttempts = announcements.count();
+        mockMvc.perform(post(publishPath()).with(user(member.email()).roles("STUDENT")).with(csrf())
+                        .param("title", TITLE).param("body", BODY))
+                .andExpect(status().isForbidden());
+
+        Long otherClubId = adminService.createClub(adminId, "Other Publishing Club", "Movie", "Film reviews")
+                .getClubId();
+        assertTrue(adminService.assignClubLeader(adminId, otherClubId, member.id()));
+        mockMvc.perform(post(publishPath()).with(user(member.email()).roles("STUDENT")).with(csrf())
+                        .param("title", TITLE).param("body", BODY))
+                .andExpect(status().isForbidden());
+        assertEquals(countBeforeAttempts, announcements.count());
+    }
+
+    @Test
+    void blankTitleReturnsValidationFeedbackWithoutPublishing() throws Exception {
+        long countBeforeAttempt = announcements.count();
+        mockMvc.perform(post(publishPath()).with(user(leader.email()).roles("STUDENT")).with(csrf())
+                        .param("title", " ").param("body", BODY))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(clubPath()))
+                .andExpect(flash().attribute("errorMessage", "Title and body cannot be empty."));
+        assertEquals(countBeforeAttempt, announcements.count());
+    }
+
+    @Test
+    void publishingRequiresCsrfEvenForTheAssignedLeader() throws Exception {
+        long countBeforeAttempt = announcements.count();
+        mockMvc.perform(post(publishPath()).with(user(leader.email()).roles("STUDENT"))
+                        .param("title", TITLE).param("body", BODY))
+                .andExpect(status().isForbidden());
+        assertEquals(countBeforeAttempt, announcements.count());
+    }
+
+    private TestStudent registerStudent(String name) {
+        String email = UUID.randomUUID() + "@ukh.edu.krd";
+        Student student = authenticationService.register(
+                name, email, UUID.randomUUID().toString(), "Engineering", 2);
+        return new TestStudent(student.getUserId(), email);
+    }
+
+    private String clubPath() {
+        return "/clubs/" + clubId;
+    }
+
+    private String publishPath() {
+        return clubPath() + "/announcements";
+    }
+
+    private record TestStudent(Long id, String email) {
+    }
+}

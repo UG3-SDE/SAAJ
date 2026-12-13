@@ -66,6 +66,20 @@
 
     <section class="panel" aria-label="Club announcements">
         <h2>Club Announcements</h2>
+        <form th:if="${isLeader}" class="stack-form"
+              th:action="@{/clubs/{id}/announcements(id=${club.clubId})}" method="post">
+            <div class="field">
+                <label for="announcementTitle">Announcement title</label>
+                <input id="announcementTitle" type="text" name="title" required>
+            </div>
+            <div class="field">
+                <label for="announcementBody">Announcement body</label>
+                <textarea id="announcementBody" name="body" rows="4" required></textarea>
+            </div>
+            <div class="action-row">
+                <button type="submit" class="btn btn-primary">Publish Announcement</button>
+            </div>
+        </form>
         <p class="muted" th:if="${!isMember}">
             Join this club to view member announcements.
         </p>
