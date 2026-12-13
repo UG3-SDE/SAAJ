@@ -72,6 +72,17 @@ On official main `b6b7ea3`, 45 focused announcement and dashboard tests and 225 
 
 Both defects passed their HTTP regression checks. Browser dialog clicks and publication timing were outside this retest.
 
+## Signed-in club membership retest (US-04 AC1 and AC2)
+
+On official main `97c2b23`, Chromium 141 exercised the packaged application with a newly registered synthetic student and an isolated PostgreSQL database. The starting Engineering Club count was 2.
+
+| Criterion | Observed result |
+| --- | --- |
+| US-04 AC1 | Join created one membership row and increased the on-page and database count from 2 to 3. The result persisted after refresh. One loopback sample took 200.0 ms from click to the updated count. |
+| US-04 AC2 | Leave removed that membership row and reduced both counts from 3 to 2. The result persisted after refresh. |
+
+The three targeted club test classes passed 15 tests. The full Java 21 Maven verification passed 225. Both runs used isolated PostgreSQL and had zero failures, errors or skips. The browser sample covers one local run. Duplicate joins, archived clubs and leader edit were outside this browser retest.
+
 ## Capture the Part B screenshot
 
 1. Open a terminal at the repository root and use `mvn -version` to confirm Java 21. Configure the dedicated PostgreSQL test database as described in the repository README. Enter the test password privately.
