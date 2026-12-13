@@ -85,35 +85,71 @@ export default function Dashboard() {
   return (
     <div className="campus-board">
       <section className="campus-welcome">
-        <p className="text-xs font-semibold uppercase tracking-[.14em]">
-          Erbil · {date.format(now)}
-        </p>
-        <h1 className="my-4 text-4xl font-semibold tracking-[-.045em] sm:text-5xl lg:text-6xl">
-          {greeting}
-          {firstName ? ', ' + firstName : ''}
-        </h1>
-        <p className="text-sm text-white/80">Here&apos;s your day at UKH.</p>
-        <div className="mt-6 flex flex-wrap gap-2 text-sm font-semibold">
-          <Link
-            to="/study-groups/create"
-            className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-navy-950 hover:bg-slate-100"
-          >
-            <Plus size={17} />
-            Create study group
-          </Link>
-          <Link
-            to="/schedules"
-            className="glass-pill inline-flex items-center gap-2 rounded-full px-5 py-3 hover:bg-black/50"
-          >
-            <CalendarDays size={16} />
-            Lecture timetable
-          </Link>
-          <Link
-            to="/clubs"
-            className="glass-pill inline-flex items-center gap-2 rounded-full px-5 py-3 hover:bg-black/50"
-          >
-            Discover clubs <ArrowRight size={16} />
-          </Link>
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p className="inline-flex items-center gap-2 rounded-full border border-white/18 bg-white/[0.08] px-3 py-1 text-[11px] font-semibold uppercase tracking-[.14em] text-white/90">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+              Erbil · {date.format(now)}
+            </p>
+            <h1 className="my-4 text-4xl font-semibold tracking-[-.04em] sm:text-5xl lg:text-[54px] lg:leading-[1.05]">
+              {greeting}
+              {firstName ? ', ' + firstName : ''}
+            </h1>
+            <p className="max-w-xl text-sm text-white/80 sm:text-[15px]">
+              Here&apos;s your day at UKH — lectures, study sessions, and campus updates in one place.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-2.5 text-sm font-semibold">
+              <Link
+                to="/study-groups/create"
+                className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-navy-950 shadow-[0_10px_28px_-8px_rgba(255,255,255,0.45)] transition hover:bg-slate-50 active:scale-[0.98]"
+              >
+                <Plus size={16} />
+                Create study group
+              </Link>
+              <Link
+                to="/schedules"
+                className="glass-pill inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-white transition hover:bg-white/15 active:scale-[0.98]"
+              >
+                <CalendarDays size={15} />
+                Lecture timetable
+              </Link>
+              <Link
+                to="/clubs"
+                className="glass-pill inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-white transition hover:bg-white/15 active:scale-[0.98]"
+              >
+                Discover clubs <ArrowRight size={15} />
+              </Link>
+            </div>
+          </div>
+
+          {!loading && !profileLoading && !error && (
+            <div className="glass-pill grid grid-cols-3 divide-x divide-white/15 rounded-2xl px-1 py-3 text-center sm:min-w-[300px] lg:mb-1">
+              <div className="px-3.5">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[.12em] text-white/65">
+                  Sessions
+                </p>
+                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-white">
+                  {upcoming.length}
+                </p>
+              </div>
+              <div className="px-3.5">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[.12em] text-white/65">
+                  Clubs
+                </p>
+                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-white">
+                  {clubs.length}
+                </p>
+              </div>
+              <div className="px-3.5">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[.12em] text-white/65">
+                  Updates
+                </p>
+                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-white">
+                  {announcements.length}
+                </p>
+              </div>
+            </div>
+          )}
         </div>
       </section>
       {loading || profileLoading ? (
@@ -160,13 +196,15 @@ export default function Dashboard() {
                         <li key={g.id} className="board-row">
                           <time
                             dateTime={g.meeting_at}
-                            className="flex w-14 shrink-0 flex-col items-center rounded-2xl bg-navy-900 py-2 text-xs uppercase text-white"
+                            className="flex w-13 shrink-0 flex-col items-center overflow-hidden rounded-xl border border-navy-950/15 bg-white text-center shadow-2xs"
                           >
-                            {meeting.toLocaleString('en-GB', {
-                              month: 'short',
-                              timeZone: TIMEZONE,
-                            })}
-                            <strong className="text-xl">
+                            <span className="w-full bg-navy-950 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white/90">
+                              {meeting.toLocaleString('en-GB', {
+                                month: 'short',
+                                timeZone: TIMEZONE,
+                              })}
+                            </span>
+                            <strong className="py-1 font-mono text-lg font-bold tabular-nums text-navy-950">
                               {meeting.toLocaleString('en-GB', {
                                 day: 'numeric',
                                 timeZone: TIMEZONE,
@@ -175,17 +213,19 @@ export default function Dashboard() {
                           </time>
                           <div className="min-w-0 flex-1">
                             <Link
-                              className="font-semibold hover:underline"
+                              className="font-semibold text-navy-950 transition hover:text-brand-700"
                               to={'/study-groups/' + g.id}
                             >
                               {g.title}
                             </Link>
-                            <p className="mt-1 text-sm text-slate-600">
-                              {meeting.toLocaleTimeString('en-GB', {
-                                hour: '2-digit',
-                                minute: '2-digit',
-                                timeZone: TIMEZONE,
-                              })}{' '}
+                            <p className="mt-0.5 text-xs text-slate-600 sm:text-[13px]">
+                              <span className="font-mono tabular-nums text-slate-700">
+                                {meeting.toLocaleTimeString('en-GB', {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                  timeZone: TIMEZONE,
+                                })}
+                              </span>{' '}
                               (Asia/Baghdad) · {g.location}
                             </p>
                           </div>
@@ -215,15 +255,32 @@ export default function Dashboard() {
                 </div>
               ) : (
                 clubs.map((c) => (
-                  <Link key={c.id} className="board-row hover:text-brand-700" to={'/clubs/' + c.id}>
-                    <div className="flex-1">
-                      <strong>{c.name}</strong>
-                      <p className="text-sm text-slate-600">
-                        {c.category} · {c.member_count}{' '}
-                        {c.member_count === 1 ? 'member' : 'members'}
+                  <Link
+                    key={c.id}
+                    className="board-row group hover:text-brand-700"
+                    to={'/clubs/' + c.id}
+                  >
+                    <div
+                      aria-hidden="true"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-navy-950/10 bg-navy-950/[0.04] font-semibold text-navy-950 transition group-hover:bg-navy-950 group-hover:text-white"
+                    >
+                      {c.name.trim().charAt(0).toUpperCase() || 'C'}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <strong className="block truncate text-sm font-semibold text-navy-950 group-hover:text-brand-700">
+                        {c.name}
+                      </strong>
+                      <p className="mt-0.5 text-xs text-slate-600">
+                        {c.category} ·{' '}
+                        <span className="tabular-nums">
+                          {c.member_count} {c.member_count === 1 ? 'member' : 'members'}
+                        </span>
                       </p>
                     </div>
-                    <ChevronRight size={18} />
+                    <ChevronRight
+                      size={17}
+                      className="shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-brand-700"
+                    />
                   </Link>
                 ))
               )}
@@ -243,19 +300,21 @@ export default function Dashboard() {
               announcements.map((a) => (
                 <article
                   key={a.id}
-                  className="border-b border-slate-200 py-5 last:border-0 last:pb-0"
+                  className="border-b border-slate-200/75 py-5 last:border-0 last:pb-0"
                 >
                   <Link
-                    className="text-sm font-semibold text-brand-700 hover:underline"
+                    className="inline-flex items-center rounded-full border border-brand-200/80 bg-brand-50/70 px-2.5 py-0.5 text-[11px] font-semibold text-brand-800 transition hover:bg-brand-100/80"
                     to={'/clubs/' + a.club_id}
                   >
                     {a.club_name}
                   </Link>
-                  <h3 className="mt-2 text-lg font-semibold">{a.title}</h3>
-                  <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+                  <h3 className="mt-2.5 text-[16.5px] font-semibold tracking-tight text-navy-950">
+                    {a.title}
+                  </h3>
+                  <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-slate-600">
                     {a.body}
                   </p>
-                  <p className="mt-3 text-xs text-slate-600">
+                  <p className="mt-3 text-xs text-slate-500">
                     {a.author_id ? (
                       <Link
                         to={`/profiles/${a.author_id}`}
@@ -266,7 +325,7 @@ export default function Dashboard() {
                     ) : (
                       a.author_name
                     )}{' '}
-                    · {formatBaghdad(a.created_at)}
+                    · <span className="tabular-nums">{formatBaghdad(a.created_at)}</span>
                   </p>
                 </article>
               ))

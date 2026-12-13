@@ -184,7 +184,7 @@ describe('MyDay', () => {
 
     expect(await screen.findByText(/CSE301 has multiple sections/i)).toBeVisible()
     const selectLink = screen.getByRole('link', { name: /Select sections/i })
-    expect(selectLink).toHaveAttribute('href', '/schedules?mine=1')
+    expect(selectLink).toHaveAttribute('href', '/schedules?tab=mine')
     expect(screen.getAllByText(/Computer Networks/i).length).toBeGreaterThan(0)
     expect(screen.queryByText(/Software Engineering/i)).toBeNull()
   })

@@ -47,10 +47,14 @@ export default function NextActivityCard({
     const conflict = conflicts.get(primary.id)
     const isLecture = primary.category === 'lecture'
     return (
-      <div className="glass-dark-card rounded-2xl p-5 text-white">
+      <div className="glass-dark-card relative overflow-hidden rounded-2xl p-5 text-white">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent"
+        />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[.14em] text-sky-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" />
+            <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]" />
             Happening now
             {extraCount > 0 ? ` · +${extraCount} overlapping` : ''}
           </span>
@@ -109,9 +113,13 @@ export default function NextActivityCard({
     const conflict = conflicts.get(nextEvent.id)
     const countdown = formatCountdown(nextEvent.startMs, nowMs)
     return (
-      <div className="glass-dark-card rounded-2xl p-5 text-white">
+      <div className="glass-dark-card relative overflow-hidden rounded-2xl p-5 text-white">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent"
+        />
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-[.14em] text-sky-300">
+          <span className="font-mono text-[11px] font-semibold uppercase tracking-[.12em] text-sky-300 tabular-nums">
             Next up — {countdown}
           </span>
           <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-white/90">

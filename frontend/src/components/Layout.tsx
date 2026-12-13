@@ -10,13 +10,14 @@ export default function Layout() {
         <CampusNav />
         <main
           id="main"
-          className={home ? '' : 'glass-surface mt-10 rounded-3xl p-4 sm:p-8'}
+          className={home ? '' : 'glass-surface mt-8 rounded-[26px] p-4 sm:p-8'}
         >
           <Outlet />
         </main>
-        <footer className="py-8 pb-24 text-center text-xs text-slate-700 md:pb-8 [@media(max-height:460px)]:pb-8">
-          UKHConnect · Student prototype ·{' '}
-          <Link className="underline" to="/about">
+        <footer className="mt-10 border-t border-slate-900/[0.07] py-7 pb-24 text-center text-xs text-slate-500 md:pb-8 [@media(max-height:460px)]:pb-8">
+          <span className="font-medium text-slate-700">UKHConnect</span> · University of Kurdistan
+          Hewlêr ·{' '}
+          <Link className="font-medium text-slate-700 underline underline-offset-2 hover:text-navy-950" to="/about">
             About this project
           </Link>
         </footer>

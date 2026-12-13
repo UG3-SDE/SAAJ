@@ -170,10 +170,14 @@ export default function CampusCanvas() {
         }}
       />
 
-      {/* Subtle Exposure Softening Veil during Auth / About so translucent glass stays effortlessly readable */}
+      {/* Subtle Optical Depth-of-Field Veil during Auth / About over the steady overhead view */}
       <div
-        className={`pointer-events-none absolute inset-0 transition-opacity duration-900 ease-out ${
-          isAuthRoute ? 'bg-slate-950/18 opacity-100' : isAboutRoute ? 'bg-slate-950/24 opacity-100' : 'opacity-0'
+        className={`pointer-events-none absolute inset-0 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          isAuthRoute
+            ? 'bg-[#071328]/36 backdrop-blur-[7px] opacity-100'
+            : isAboutRoute
+              ? 'bg-[#071328]/42 backdrop-blur-[8px] opacity-100'
+              : 'bg-[#071328]/0 backdrop-blur-0 opacity-0'
         }`}
       />
     </div>

@@ -1,7 +1,9 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   --color-border: #e2e8f0;
   --color-input: #e2e8f0;
@@ -66,12 +68,17 @@
 html,
 body {
   min-height: 100%;
-  background-color: #f8fafc;
+  background-color: #eef1f5;
   color: #0f172a;
   font-family: var(--font-sans);
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2 {
+  font-family: var(--font-display);
 }
 
 /* Spatial Glass Design Tokens — GPU-locked translucency so backdrop-filter never glitches during animations */
@@ -217,7 +224,7 @@ body {
 .portal {
   position: relative;
   isolation: isolate;
-  background: #e8eef5;
+  background: #eef1f5;
 }
 .portal::after {
   content: '';
@@ -225,8 +232,8 @@ body {
   z-index: -2;
   inset: 0;
   background:
-    linear-gradient(180deg, rgba(12, 24, 46, 0.24) 0%, rgba(232, 238, 245, 0.74) 44%, rgba(232, 238, 245, 0.86) 100%),
-    url('/campus/approach.webp') center / cover no-repeat;
+    linear-gradient(180deg, rgba(7, 19, 40, 0.34) 0%, rgba(238, 241, 245, 0.84) 42%, rgba(238, 241, 245, 0.94) 100%),
+    url('/campus/overhead.webp') center / cover no-repeat;
   pointer-events: none;
 }
 .portal:not(.portal-home)::before {
@@ -234,9 +241,9 @@ body {
   position: absolute;
   z-index: -1;
   inset: 0 0 auto;
-  height: 250px;
-  background: linear-gradient(#07132899, #07132852 55%, transparent),
-    url('/campus/approach.webp') center / cover;
+  height: 240px;
+  background: linear-gradient(180deg, rgba(7, 19, 40, 0.72), rgba(7, 19, 40, 0.32) 55%, transparent),
+    url('/campus/overhead.webp') center / cover;
 }
 .portal-home {
   overflow-x: clip;
@@ -247,31 +254,32 @@ body {
   position: relative;
   isolation: isolate;
   color: white;
-  padding: clamp(80px, 13vh, 155px) 0 54px;
+  padding: clamp(72px, 11vh, 132px) 0 46px;
 }
 .campus-welcome::before {
   content: '';
   position: absolute;
   z-index: -1;
-  inset: -100px calc(50% - 50vw) -64px;
-  background: linear-gradient(90deg, #071328c9, transparent 82%),
-    linear-gradient(#07132866, transparent 38%, #07132888),
-    url('/campus/approach.webp') center 49% / cover;
+  inset: -100px calc(50% - 50vw) -68px;
+  background:
+    linear-gradient(108deg, rgba(6, 16, 36, 0.88) 0%, rgba(9, 22, 48, 0.62) 52%, rgba(7, 19, 40, 0.36) 100%),
+    linear-gradient(180deg, rgba(6, 16, 36, 0.42) 0%, transparent 40%, rgba(6, 16, 36, 0.68) 100%),
+    url('/campus/overhead.webp') center 46% / cover;
 }
-.campus-welcome h1 { max-width: 18ch; text-shadow: 0 2px 24px #06132670; }
+.campus-welcome h1 { max-width: 20ch; text-shadow: 0 2px 28px rgba(6, 16, 36, 0.52); }
 .campus-welcome + * { position: relative; }
 .board-panel {
   min-width: 0;
-  padding: clamp(20px, 2.4vw, 32px);
+  padding: clamp(20px, 2.3vw, 28px);
   border-radius: 24px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(248, 251, 255, 0.8) 100%);
-  -webkit-backdrop-filter: blur(24px) saturate(170%);
-  backdrop-filter: blur(24px) saturate(170%);
-  border: 1px solid rgba(255, 255, 255, 0.74);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(250, 252, 255, 0.86) 100%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  backdrop-filter: blur(24px) saturate(165%);
+  border: 1px solid rgba(15, 23, 42, 0.08);
   box-shadow:
-    0 16px 40px -12px rgba(11, 26, 54, 0.14),
-    0 2px 6px rgba(11, 26, 54, 0.06),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.92);
+    0 14px 36px -14px rgba(7, 19, 40, 0.12),
+    0 2px 6px -1px rgba(7, 19, 40, 0.05),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.96);
   transform: translateZ(0);
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
@@ -309,22 +317,61 @@ body {
   }
 }
 .board-title, .board-row { display:flex; align-items:center; gap:12px; }
-.board-title { border-bottom: 1px solid #e1e7ee; padding-bottom: 18px; }
-.board-title h2 { font-size: clamp(17px, 2vw, 21px); font-weight: 600; letter-spacing: -.03em; }
-.board-title > svg { width: 21px; flex-shrink: 0; }
-.board-title a, .board-empty a { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; color:#18499c; }
-.board-title a { margin-left:auto; white-space:nowrap; }
-.board-title a svg { width:15px; }
-.board-title a:hover, .board-empty a:hover { text-decoration: underline; }
-.board-row { padding: 18px 0; border-bottom: 1px solid #e1e7ee; }
-.board-row:last-child { border:0; padding-bottom:0; }
-.board-empty { padding-top:22px; }
-.board-empty h3 { font-weight:600; }
-.board-empty p { margin-top:6px; color:#475569; font-size:14px; line-height:1.65; max-width:48ch; }
-.board-empty a { margin-top:18px; }
+.board-title { border-bottom: 1px solid rgba(15, 23, 42, 0.08); padding-bottom: 16px; }
+.board-title h2 { font-size: clamp(16px, 1.8vw, 19px); font-weight: 600; letter-spacing: -.025em; color: #071328; }
+.board-title > svg {
+  width: 34px;
+  height: 34px;
+  padding: 8px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  color: #0b1a36;
+  background: rgba(11, 26, 54, 0.055);
+  border: 1px solid rgba(11, 26, 54, 0.08);
+}
+.board-title a, .board-empty a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #1d4ed8;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+.board-title a {
+  margin-left: auto;
+  white-space: nowrap;
+  padding: 6px 11px;
+  border-radius: 9999px;
+}
+.board-title a:hover {
+  background: rgba(29, 78, 216, 0.08);
+  color: #1e40af;
+}
+.board-title a svg { width: 14px; }
+.board-empty a:hover { color: #1e40af; text-decoration: underline; }
+.board-row {
+  padding: 15px 10px;
+  margin: 0 -10px;
+  border-radius: 14px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+  transition: background-color 150ms ease;
+}
+.board-row:hover { background-color: rgba(15, 23, 42, 0.025); }
+.board-row:last-child { border-bottom: 0; }
+.board-empty {
+  margin-top: 18px;
+  padding: 22px 20px;
+  border-radius: 16px;
+  border: 1px dashed rgba(15, 23, 42, 0.14);
+  background: rgba(248, 250, 252, 0.72);
+}
+.board-empty h3 { font-weight: 600; font-size: 14.5px; color: #0f172a; }
+.board-empty p { margin-top: 5px; color: #475569; font-size: 13.5px; line-height: 1.6; max-width: 48ch; }
+.board-empty a { margin-top: 14px; }
 @media (max-width: 600px) {
-  .campus-welcome { padding-top: 112px; padding-bottom: 36px; }
-  .campus-welcome::before { background-image:linear-gradient(#07132866, #07132822 25%, #071328de 80%), url('/campus/approach.webp'); background-size:cover; background-position:center; }
+  .campus-welcome { padding-top: 100px; padding-bottom: 34px; }
+  .campus-welcome::before { background-image:linear-gradient(180deg, rgba(6,16,36,0.52), rgba(6,16,36,0.28) 28%, rgba(6,16,36,0.86) 82%), url('/campus/overhead.webp'); background-size:cover; background-position:center; }
   .board-title { flex-wrap:wrap; gap:8px; }
   .board-row { flex-wrap:wrap; }
 }

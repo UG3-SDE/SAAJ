@@ -77,20 +77,20 @@ function EventCardButton({
     <button
       type="button"
       onClick={onSelect}
-      className={`group w-full cursor-pointer rounded-xl border text-left transition ${
+      className={`group w-full cursor-pointer rounded-xl border border-l-[3px] text-left shadow-2xs transition ${
         compact ? 'p-2' : 'p-3'
       } ${
         isCancelled
-          ? 'border-rose-200 bg-rose-50/50 text-slate-600 opacity-75'
+          ? 'border-rose-200 border-l-rose-400 bg-rose-50/50 text-slate-600 opacity-75'
           : isLecture
-            ? 'border-sky-200 bg-sky-50/70 hover:border-sky-300 hover:bg-sky-50'
-            : 'border-violet-200 bg-violet-50/70 hover:border-violet-300 hover:bg-violet-50'
+            ? 'border-slate-200/90 border-l-brand-600 bg-white/95 hover:border-brand-300 hover:bg-brand-50/40'
+            : 'border-slate-200/90 border-l-indigo-600 bg-white/95 hover:border-indigo-300 hover:bg-indigo-50/40'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-1">
         <span
           className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
-            isLecture ? 'bg-sky-100 text-sky-900' : 'bg-violet-100 text-violet-900'
+            isLecture ? 'bg-brand-50 text-brand-800' : 'bg-indigo-50 text-indigo-800'
           }`}
         >
           {isLecture ? <BookOpen size={10} /> : <Users size={10} />}
@@ -655,41 +655,48 @@ export default function CalendarGrid({
       </div>
 
       {/* Desktop & tablet detailed Month grid */}
-      <div className="glass-surface hidden overflow-x-auto rounded-2xl md:block">
-        <div className="min-w-[640px]">
-          <div className="grid grid-cols-7 border-b border-slate-200/70 bg-white/40">
+      <div className="glass-surface hidden overflow-hidden rounded-3xl md:block">
+        <div className="min-w-[640px] overflow-x-auto">
+          <div className="grid grid-cols-7 border-b border-slate-200/80 bg-slate-50/80">
             {weekdayHeaders.map((wd) => (
               <div
                 key={wd}
-                className="px-3 py-2 text-center text-[11px] font-bold uppercase tracking-wider text-slate-500"
+                className="px-3 py-2.5 text-center text-[10.5px] font-bold uppercase tracking-[0.14em] text-slate-500"
               >
                 {wd}
               </div>
             ))}
           </div>
-          <div className="grid grid-cols-7 divide-x divide-y divide-slate-200">
-            {month.days.map((dateIso) => {
+          <div className="grid grid-cols-7 divide-x divide-y divide-slate-200/75">
+            {month.days.map((dateIso, idx) => {
               const dMonth = Number(dateIso.slice(5, 7)) - 1
               const inCurrentMonth = dMonth === month.monthIndex
               const dayNum = Number(dateIso.slice(8, 10))
               const isToday = dateIso === todayIso
               const isHoliday = holidaySet.has(dateIso)
+              const isFriday = idx % 7 === 6
               const dayEvents = filterEventsForDate(events, dateIso)
 
               return (
                 <div
                   key={dateIso}
-                  className={`min-h-[110px] p-2 ${
-                    inCurrentMonth ? 'bg-white' : 'bg-slate-50/70 text-slate-400'
+                  className={`min-h-[118px] p-2.5 transition-colors ${
+                    isToday
+                      ? 'bg-brand-50/35'
+                      : !inCurrentMonth
+                        ? 'bg-slate-50/80 text-slate-400'
+                        : isFriday
+                          ? 'bg-slate-50/45'
+                          : 'bg-white/90 hover:bg-slate-50/50'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1">
                     <button
                       type="button"
                       onClick={() => onSelectDay(dateIso)}
-                      className={`inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-xs font-semibold ${
+                      className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full font-mono text-xs font-semibold tabular-nums transition ${
                         isToday
-                          ? 'bg-navy-950 text-white'
+                          ? 'bg-navy-950 text-white shadow-xs ring-2 ring-brand-500/25'
                           : inCurrentMonth
                             ? 'text-navy-950 hover:bg-slate-100'
                             : 'text-slate-400 hover:bg-slate-100'
@@ -698,13 +705,13 @@ export default function CalendarGrid({
                       {dayNum}
                     </button>
                     {isHoliday && (
-                      <span className="rounded bg-sky-100 px-1 py-0.5 text-[9px] font-bold text-sky-900">
+                      <span className="rounded-full border border-amber-200/80 bg-amber-50 px-2 py-0.5 text-[9.5px] font-semibold tracking-wide text-amber-900">
                         Holiday
                       </span>
                     )}
                   </div>
 
-                  <div className="mt-1.5 space-y-1">
+                  <div className="mt-2 space-y-1">
                     {dayEvents.slice(0, 3).map((ev) => {
                       const isLecture = ev.category === 'lecture'
                       return (
@@ -712,13 +719,15 @@ export default function CalendarGrid({
                           key={ev.id}
                           type="button"
                           onClick={() => onSelectEvent(ev)}
-                          className={`block w-full cursor-pointer truncate rounded px-1.5 py-0.5 text-left text-[11px] font-medium transition ${
+                          className={`block w-full cursor-pointer truncate rounded-md border-l-2 px-1.5 py-1 text-left text-[11px] font-medium transition ${
                             isLecture
-                              ? 'bg-sky-100/80 text-sky-950 hover:bg-sky-200/80'
-                              : 'bg-violet-100/80 text-violet-950 hover:bg-violet-200/80'
+                              ? 'border-l-brand-600 bg-brand-50/80 text-navy-950 hover:bg-brand-100/80'
+                              : 'border-l-indigo-600 bg-indigo-50/80 text-indigo-950 hover:bg-indigo-100/80'
                           }`}
                         >
-                          <span className="font-mono text-[10px]">{ev.startTime}</span>{' '}
+                          <span className="font-mono text-[10px] tabular-nums text-slate-600">
+                            {ev.startTime}
+                          </span>{' '}
                           {isLecture ? ev.moduleCode || ev.title : ev.title}
                         </button>
                       )
@@ -727,7 +736,7 @@ export default function CalendarGrid({
                       <button
                         type="button"
                         onClick={() => onSelectDay(dateIso)}
-                        className="block w-full cursor-pointer text-left text-[10px] font-semibold text-brand-700 hover:underline"
+                        className="block w-full cursor-pointer pl-1 text-left text-[10.5px] font-semibold text-brand-700 hover:underline"
                       >
                         +{dayEvents.length - 3} more
                       </button>

@@ -217,16 +217,17 @@ export default function AcademicCalendar() {
   return (
     <div className="campus-board space-y-5">
       <section className="campus-welcome">
-        <p className="text-xs font-semibold uppercase tracking-[.14em]">
+        <p className="inline-flex items-center gap-2 rounded-full border border-white/18 bg-white/[0.08] px-3 py-1 text-[11px] font-semibold uppercase tracking-[.14em] text-white/90">
+          <span className="h-1.5 w-1.5 rounded-full bg-sky-300 shadow-[0_0_8px_rgba(125,211,252,0.85)]" />
           Personal Academic Schedule · Asia/Baghdad
         </p>
-        <h1 className="my-3 text-3xl font-semibold tracking-[-.04em] sm:text-4xl">
+        <h1 className="my-4 text-3xl font-semibold tracking-[-.04em] sm:text-4xl lg:text-[46px] lg:leading-[1.08]">
           Academic Calendar
         </h1>
-        <p className="max-w-2xl text-sm text-white/80">
+        <p className="max-w-2xl text-sm text-white/80 sm:text-[15px]">
           Your combined personal lectures and joined or organized study groups in one view. Looking
           for another department?{' '}
-          <Link to="/schedules" className="font-semibold text-white underline">
+          <Link to="/schedules" className="font-semibold text-white underline underline-offset-4 hover:text-sky-200">
             Browse university-wide Timetables
           </Link>
           .

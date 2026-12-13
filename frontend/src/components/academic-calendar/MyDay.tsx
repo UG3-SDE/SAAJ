@@ -181,7 +181,7 @@ export default function MyDay({ userId, nowMs }: MyDayProps) {
           {data.lecturesTruncated && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
               Your lecture list reached the loading limit, so some lectures may be omitted. Open{' '}
-              <Link to="/schedules?mine=1" className="font-semibold underline">
+              <Link to="/schedules?tab=mine" className="font-semibold underline">
                 My Courses
               </Link>{' '}
               to narrow your sections.
@@ -205,7 +205,7 @@ export default function MyDay({ userId, nowMs }: MyDayProps) {
                 </div>
               </div>
               <Link
-                to="/schedules?mine=1"
+                to="/schedules?tab=mine"
                 className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-900 px-3 py-1.5 font-semibold text-white hover:bg-amber-800"
               >
                 Select sections <ArrowRight size={12} />
@@ -239,27 +239,35 @@ export default function MyDay({ userId, nowMs }: MyDayProps) {
           {/* Compact daily summary strip */}
           {(!data.lecturesError || !data.groupsError) && (
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              <div className="glass-surface-subtle rounded-xl px-3 py-2.5">
-                <p className="text-[11px] font-medium text-slate-600">Lectures today</p>
-                <p className="mt-0.5 text-lg font-semibold text-navy-950">
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/75 px-3.5 py-3">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[.08em] text-slate-500">
+                  Lectures today
+                </p>
+                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-navy-950">
                   {data.lecturesError ? '—' : summary.lectureCount}
                 </p>
               </div>
-              <div className="glass-surface-subtle rounded-xl px-3 py-2.5">
-                <p className="text-[11px] font-medium text-slate-600">Study groups</p>
-                <p className="mt-0.5 text-lg font-semibold text-navy-950">
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/75 px-3.5 py-3">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[.08em] text-slate-500">
+                  Study groups
+                </p>
+                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-navy-950">
                   {data.groupsError ? '—' : summary.studyGroupCount}
                 </p>
               </div>
-              <div className="glass-surface-subtle rounded-xl px-3 py-2.5">
-                <p className="text-[11px] font-medium text-slate-600">Remaining</p>
-                <p className="mt-0.5 text-lg font-semibold text-navy-950">
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/75 px-3.5 py-3">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[.08em] text-slate-500">
+                  Remaining
+                </p>
+                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-navy-950">
                   {summary.remainingCount}
                 </p>
               </div>
-              <div className="glass-surface-subtle rounded-xl px-3 py-2.5">
-                <p className="text-[11px] font-medium text-slate-600">Est. timetable gaps</p>
-                <p className="mt-0.5 text-lg font-semibold text-navy-950">
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/75 px-3.5 py-3">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[.08em] text-slate-500">
+                  Est. timetable gaps
+                </p>
+                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-navy-950">
                   {hasIncompleteData ? '—' : formatFreeMinutes(summary.estimatedFreeMinutes)}
                 </p>
                 {hasIncompleteData && (

@@ -51,10 +51,9 @@ export function CampusProvider({ children }: { children: ReactNode }) {
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches
   })
 
-  // Direct load on /login or /register reveals the panel immediately;
-  // navigating from Landing -> Auth reveals it smoothly as the camera decelerates at the entrance.
-  const [authPanelReady, setAuthPanelReady] = useState<boolean>(isAuthRoute)
-  const [prevWasAuth, setPrevWasAuth] = useState<boolean>(isAuthRoute)
+  // Keep the auth panel ready immediately so clicking Log in / Sign up opens smoothly
+  // over the steady overhead UKH campus view without a multi-photo slideshow delay.
+  const [authPanelReady, setAuthPanelReady] = useState<boolean>(true)
   const hurryRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
@@ -64,29 +63,6 @@ export function CampusProvider({ children }: { children: ReactNode }) {
     mq.addEventListener?.('change', onChange)
     return () => mq.removeEventListener?.('change', onChange)
   }, [])
-
-  useEffect(() => {
-    if (isAuthRoute && !prevWasAuth) {
-      setPrevWasAuth(true)
-      if (reducedMotion) {
-        setAuthPanelReady(true)
-        return
-      }
-      setAuthPanelReady(false)
-      // Failsafe timer guarantees the authentication panel never stays hidden if WebGL or rAF stalls
-      const safetyTimer = window.setTimeout(() => setAuthPanelReady(true), 1850)
-      return () => window.clearTimeout(safetyTimer)
-    }
-    if (!isAuthRoute && prevWasAuth) {
-      setPrevWasAuth(false)
-      setAuthPanelReady(false)
-      return
-    }
-    if (isAuthRoute && prevWasAuth) {
-      // Switching Login <-> Sign Up <-> Forgot Password: keep panel visible without replaying flight
-      setAuthPanelReady(true)
-    }
-  }, [isAuthRoute, prevWasAuth, reducedMotion])
 
   const notifyApproach = useCallback((target: CampusViewpoint) => {
     if (target === 'entrance') {
@@ -103,11 +79,9 @@ export function CampusProvider({ children }: { children: ReactNode }) {
     setAuthPanelReady(true)
   }, [])
 
-  const viewpoint: CampusViewpoint = isAuthRoute
-    ? 'entrance'
-    : isAboutRoute
-      ? 'east-wing'
-      : landingViewpoint
+  // Keep the single overhead UKH campus perspective steady across all public routes;
+  // CampusCanvas smoothly softens depth-of-field behind auth & about surfaces.
+  const viewpoint: CampusViewpoint = landingViewpoint
 
   const value = useMemo<CampusContextValue>(
     () => ({
