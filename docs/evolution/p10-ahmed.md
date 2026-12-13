@@ -92,7 +92,7 @@ public String hideAnnouncement(
 ### Verification
 
 - Local compile check (`mvn --batch-mode --no-transfer-progress test-compile` on Java 21): `BUILD SUCCESS`.
-- Full PostgreSQL 16 suite (`mvn --batch-mode --no-transfer-progress verify` via GitHub Actions CI): Pending PR CI run.
+- Full PostgreSQL 16 suite (`mvn --batch-mode --no-transfer-progress verify` via GitHub Actions CI): 199 tests run, 0 failures, 0 errors, 0 skipped (BUILD SUCCESS).
 
 ## 6-12 Month Maintenance Plan (Template F)
 
