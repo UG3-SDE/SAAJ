@@ -30,6 +30,20 @@
             </article>
         </div>
     </section>
+    <section class="panel" aria-labelledby="upcoming-groups-heading">
+        <h2 id="upcoming-groups-heading">Upcoming Study Groups</h2>
+        <p class="empty-state" th:if="${#lists.isEmpty(upcomingGroups)}">You have no upcoming study groups.</p>
+        <div class="stack-list" th:unless="${#lists.isEmpty(upcomingGroups)}">
+            <article class="list-item" th:each="group : ${upcomingGroups}">
+                <h3><a th:href="@{/groups/{id}(id=${group.id})}" th:text="${group.courseTopic}">Group topic</a></h3>
+                <p th:text="${group.venue}">Venue</p>
+                <p class="muted">
+                    <time th:text="${#temporals.format(group.meetingDateTime, 'yyyy-MM-dd HH:mm')}">Meeting time</time>
+                    (Asia/Baghdad)
+                </p>
+            </article>
+        </div>
+    </section>
 </main>
 
 <div th:replace="~{fragments/layout :: footer}"></div>
