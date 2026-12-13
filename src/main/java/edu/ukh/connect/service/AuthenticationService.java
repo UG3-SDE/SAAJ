@@ -114,7 +114,7 @@ public class AuthenticationService {
         return users.findByNormalizedEmail(normalizedEmail);
     }
 
-    private static void requireValidPassword(String password) {
+    static void requireValidPassword(String password) {
         if (password == null || password.length() < MIN_PASSWORD_LENGTH) {
             throw new IllegalArgumentException("Password must be at least "
                     + MIN_PASSWORD_LENGTH + " characters.");

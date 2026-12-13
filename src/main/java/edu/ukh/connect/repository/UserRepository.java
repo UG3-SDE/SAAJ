@@ -21,6 +21,13 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("select u from User u where lower(u.email) = :email")
     Optional<User> findByNormalizedEmail(@Param("email") String normalizedEmail);
 
+    /** Checks whether a signed-in account still has the credentials used to start the session. */
+    boolean existsByUserIdAndCredentialVersion(Long userId, long credentialVersion);
+
+    /** Reads the credential version for a session started before versioning was introduced. */
+    @Query("select u.credentialVersion from User u where lower(u.email) = :email")
+    Optional<Long> findCredentialVersionByNormalizedEmail(@Param("email") String normalizedEmail);
+
     /** Checks the student subtype and protects its key until the referencing write commits. */
     @Query(value = """
             select exists(select 1 from students where user_id = :id for key share)

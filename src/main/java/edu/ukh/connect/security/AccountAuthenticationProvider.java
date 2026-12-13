@@ -44,7 +44,8 @@ final class AccountAuthenticationProvider implements AuthenticationProvider {
             authorities.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
         }
         return UsernamePasswordAuthenticationToken.authenticated(
-                User.normalizeEmail(email), null, authorities);
+                new AccountSessionPrincipal(account.getUserId(), User.normalizeEmail(email),
+                        account.getCredentialVersion()), null, authorities);
     }
 
     /** Supports username and password authentication tokens. */

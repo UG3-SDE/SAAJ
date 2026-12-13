@@ -10,6 +10,7 @@ import jakarta.persistence.Inheritance;
 import jakarta.persistence.InheritanceType;
 import jakarta.persistence.Table;
 import java.util.Locale;
+import org.hibernate.annotations.DynamicUpdate;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
@@ -19,6 +20,7 @@ import java.util.regex.Pattern;
  * Stores common information shared by all user types.
  */
 @Entity
+@DynamicUpdate
 @Table(name = "accounts")
 @Inheritance(strategy = InheritanceType.JOINED)
 public class User {
@@ -40,6 +42,9 @@ public class User {
     @JsonIgnore
     @Column(name = "password_hash")
     private String passwordHash;
+
+    @Column(name = "credential_version", insertable = false, updatable = false)
+    private long credentialVersion;
 
     /**
      * Creates a user with a unique ID and display name.
@@ -71,6 +76,12 @@ public class User {
      */
     public Long getUserId() {
         return userId;
+    }
+
+    /** Returns the current credential version for session validation. */
+    @JsonIgnore
+    public long getCredentialVersion() {
+        return credentialVersion;
     }
 
     /** Indicates whether the account has both credential fields stored. */
