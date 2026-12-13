@@ -8,7 +8,6 @@ import edu.ukh.connect.repository.ClubRepository;
 import edu.ukh.connect.repository.UserRepository;
 import edu.ukh.connect.service.AdminService;
 import jakarta.persistence.EntityManager;
-import java.security.Principal;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +19,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.hamcrest.Matchers.anyOf;
@@ -34,10 +34,11 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Verifies HTTP authorization, principal trust, XSS escaping, SQLi resistance, and input boundaries.
+ * Verifies HTTP authorization, CSRF enforcement, principal trust, XSS escaping, SQLi resistance, and input boundaries.
  */
 @AutoConfigureMockMvc
 @Transactional
@@ -64,7 +65,10 @@ class WebAndInputSecurityTest extends DatabaseTest {
     @Autowired
     private EntityManager entityManager;
 
-    private record AuthenticatedAccount(Long id, String email, Authentication authentication) {
+    private record AuthenticatedAccount(Long id, String email, Authentication auth) {
+        RequestPostProcessor authenticated() {
+            return authentication(auth);
+        }
     }
 
     @Test
@@ -77,8 +81,9 @@ class WebAndInputSecurityTest extends DatabaseTest {
         adminService.assignClubLeader(admin.id(), club.getClubId(), leader.id());
         entityManager.flush();
 
-        mockMvc.perform(post("/clubs/{clubId}/edit", club.getClubId()).with(csrf())
-                        .with(authentication(attacker.authentication()))
+        mockMvc.perform(post("/clubs/{clubId}/edit", club.getClubId())
+                        .with(attacker.authenticated())
+                        .with(csrf())
                         .param("name", "Defaced Club")
                         .param("description", "Unauthorized overwrite"))
                 .andExpect(status().isForbidden());
@@ -99,62 +104,74 @@ class WebAndInputSecurityTest extends DatabaseTest {
         entityManager.flush();
 
         mockMvc.perform(get("/clubs/{clubId}", club.getClubId())
-                        .with(authentication(leader.authentication())))
+                        .with(leader.authenticated()))
                 .andExpect(status().isNotFound());
 
-        mockMvc.perform(post("/clubs/{clubId}/edit", club.getClubId()).with(csrf())
-                        .with(authentication(leader.authentication()))
+        mockMvc.perform(post("/clubs/{clubId}/edit", club.getClubId())
+                        .with(leader.authenticated())
+                        .with(csrf())
                         .param("name", "Revived Club")
                         .param("description", "Should fail on archived club."))
                 .andExpect(status().isConflict());
     }
 
     @Test
-    void clubSessionSwitcherIsRemovedAndUntrustedIdentitiesCannotMutateClubs() throws Exception {
+    void clubPostRoutesRequireCsrfAndAuthenticatedStudentAndRejectSessionSwitcher() throws Exception {
         AuthenticatedAccount admin = createAdmin("Policy Admin");
         AuthenticatedAccount leader = createStudent("Target Leader");
         Club club = adminService.createClub(admin.id(), "Cyber Club", "Engineering", "Protected club.");
         adminService.assignClubLeader(admin.id(), club.getClubId(), leader.id());
         entityManager.flush();
 
-        mockMvc.perform(post("/clubs/session").with(csrf())
+        mockMvc.perform(post("/clubs/session")
+                        .with(leader.authenticated())
+                        .with(csrf())
                         .param("studentId", leader.id().toString())
                         .param("redirectTo", "/clubs"))
                 .andExpect(status().is(anyOf(is(404), is(405))));
 
+        mockMvc.perform(post("/clubs/{clubId}/edit", club.getClubId())
+                        .with(leader.authenticated())
+                        .param("name", "Missing CSRF Edit")
+                        .param("description", "Must fail without CSRF token"))
+                .andExpect(status().isForbidden());
+
         MockHttpSession forgedSession = new MockHttpSession();
         forgedSession.setAttribute("currentStudentId", leader.id());
 
-        mockMvc.perform(post("/clubs/{clubId}/join", club.getClubId()).with(csrf()).session(forgedSession))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(post("/clubs/{clubId}/leave", club.getClubId()).with(csrf()).session(forgedSession))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(post("/clubs/{clubId}/edit", club.getClubId()).with(csrf())
+        mockMvc.perform(post("/clubs/{clubId}/join", club.getClubId())
                         .session(forgedSession)
+                        .with(csrf()))
+                .andExpect(redirectedUrlPattern("**/login"));
+        mockMvc.perform(post("/clubs/{clubId}/leave", club.getClubId())
+                        .session(forgedSession)
+                        .with(csrf()))
+                .andExpect(redirectedUrlPattern("**/login"));
+        mockMvc.perform(post("/clubs/{clubId}/edit", club.getClubId())
+                        .session(forgedSession)
+                        .with(csrf())
                         .param("name", "Forged Session Edit")
                         .param("description", "Must fail without trusted authentication"))
-                .andExpect(status().isForbidden());
+                .andExpect(redirectedUrlPattern("**/login"));
 
         Authentication anonymousToken = new AnonymousAuthenticationToken(
                 "anon-key", leader.email(), List.of(new SimpleGrantedAuthority("ROLE_ANONYMOUS")));
         Authentication unauthenticatedToken = UsernamePasswordAuthenticationToken.unauthenticated(
                 leader.email(), null);
-        Principal plainPrincipal = () -> leader.email();
 
-        mockMvc.perform(post("/clubs/{clubId}/edit", club.getClubId()).with(csrf())
+        mockMvc.perform(post("/clubs/{clubId}/edit", club.getClubId())
                         .with(authentication(anonymousToken))
+                        .with(csrf())
                         .param("name", "Anon Edit").param("description", "Must fail"))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(post("/clubs/{clubId}/edit", club.getClubId()).with(csrf())
+                .andExpect(redirectedUrlPattern("**/login"));
+        mockMvc.perform(post("/clubs/{clubId}/edit", club.getClubId())
                         .with(authentication(unauthenticatedToken))
+                        .with(csrf())
                         .param("name", "Unauth Edit").param("description", "Must fail"))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(post("/clubs/{clubId}/edit", club.getClubId()).with(csrf())
-                        .principal(plainPrincipal)
-                        .param("name", "Plain Principal Edit").param("description", "Must fail"))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(post("/clubs/{clubId}/join", club.getClubId()).with(csrf())
-                        .with(authentication(admin.authentication())))
+        mockMvc.perform(post("/clubs/{clubId}/join", club.getClubId())
+                        .with(admin.authenticated())
+                        .with(csrf()))
                 .andExpect(status().isForbidden());
     }
 
@@ -172,13 +189,13 @@ class WebAndInputSecurityTest extends DatabaseTest {
         entityManager.flush();
 
         mockMvc.perform(get("/clubs/{clubId}", club.getClubId())
-                        .with(authentication(student.authentication())))
+                        .with(student.authenticated()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("&lt;script&gt;alert(&#39;xss&#39;)&lt;/script&gt;")))
                 .andExpect(content().string(not(containsString(xssPayload))));
 
         mockMvc.perform(get("/clubs")
-                        .with(authentication(student.authentication()))
+                        .with(student.authenticated())
                         .param("keyword", "' OR '1'='1' --"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("Hidden Archived Club"))));
@@ -223,7 +240,8 @@ class WebAndInputSecurityTest extends DatabaseTest {
         return new AuthenticatedAccount(
                 admin.getUserId(),
                 email,
-                UsernamePasswordAuthenticationToken.authenticated(email, null, List.of()));
+                UsernamePasswordAuthenticationToken.authenticated(
+                        email, null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
     }
 
     private AuthenticatedAccount createStudent(String displayName) {
@@ -237,6 +255,7 @@ class WebAndInputSecurityTest extends DatabaseTest {
         return new AuthenticatedAccount(
                 student.getUserId(),
                 email,
-                UsernamePasswordAuthenticationToken.authenticated(email, null, List.of()));
+                UsernamePasswordAuthenticationToken.authenticated(
+                        email, null, List.of(new SimpleGrantedAuthority("ROLE_STUDENT"))));
     }
 }

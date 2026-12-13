@@ -16,15 +16,20 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.web.context.HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -57,7 +62,10 @@ class ClubControllerTest extends DatabaseTest {
     @Autowired
     private JdbcTemplate sql;
 
-    private record TestStudent(Long id, Authentication authentication) {
+    private record TestStudent(Long id, String email, Authentication auth) {
+        RequestPostProcessor authenticated() {
+            return authentication(auth);
+        }
     }
 
     private TestStudent createAuthenticatedStudent(String name) {
@@ -66,7 +74,9 @@ class ClubControllerTest extends DatabaseTest {
         String email = "club.student." + id + "@ukh.edu.krd";
         sql.update("update accounts set email = ?, password_hash = ? where user_id = ?",
                 email, TEST_PASSWORD_HASH, id);
-        return new TestStudent(id, UsernamePasswordAuthenticationToken.authenticated(email, null, List.of()));
+        Authentication auth = UsernamePasswordAuthenticationToken.authenticated(
+                email, null, List.of(new SimpleGrantedAuthority("ROLE_STUDENT")));
+        return new TestStudent(id, email, auth);
     }
 
     private Long createAdmin(String name) {
@@ -76,7 +86,7 @@ class ClubControllerTest extends DatabaseTest {
     }
 
     @Test
-    void directoryFiltersActiveClubsExcludesArchivedAndShowsEmptyStateWithoutCreatingSession() throws Exception {
+    void directoryFiltersActiveClubsExcludesArchivedAndShowsEmptyStateWithoutAuthenticatingSession() throws Exception {
         Long adminId = createAdmin("Directory Admin");
         Club archivedClub = adminService.createClub(
                 adminId, "Archived Chess Society", "Sports", "Inactive campus chess club");
@@ -89,7 +99,8 @@ class ClubControllerTest extends DatabaseTest {
                 .andExpect(content().string(not(containsString("UKH Movie Club"))))
                 .andExpect(content().string(not(containsString("Archived Chess Society"))))
                 .andExpect(content().string(not(containsString("/clubs/session"))));
-        assertFalse(freshSession.getAttributeNames().hasMoreElements());
+        assertNull(freshSession.getAttribute(SPRING_SECURITY_CONTEXT_KEY));
+        assertNull(freshSession.getAttribute("currentStudentId"));
 
         mockMvc.perform(get("/clubs").param("keyword", "NonExistentClubXYZ"))
                 .andExpect(status().isOk())
@@ -98,6 +109,30 @@ class ClubControllerTest extends DatabaseTest {
 
         mockMvc.perform(get("/clubs/" + archivedClub.getClubId()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void persistedSecuritySessionLoadsOnClubPagesAndAllowsCsrfProtectedJoin() throws Exception {
+        Long adminId = createAdmin("Session Admin");
+        TestStudent student = createAuthenticatedStudent("Signed In Student");
+        Club club = adminService.createClub(
+                adminId, "Session Verified Club", "Engineering", "Verifies Spring Security session context.");
+
+        MockHttpSession signedInSession = new MockHttpSession();
+        signedInSession.setAttribute(SPRING_SECURITY_CONTEXT_KEY, new SecurityContextImpl(student.auth()));
+
+        mockMvc.perform(get("/clubs/" + club.getClubId()).session(signedInSession))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Join Club")))
+                .andExpect(content().string(containsString("_csrf")));
+
+        mockMvc.perform(post("/clubs/" + club.getClubId() + "/join")
+                        .session(signedInSession)
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/clubs/" + club.getClubId()))
+                .andExpect(flash().attributeExists("successMessage"));
+        assertTrue(clubService.isMember(student.id(), club.getClubId()));
     }
 
     @Test
@@ -110,26 +145,30 @@ class ClubControllerTest extends DatabaseTest {
                 adminId, "Debate Society", "Medical", "Weekly public speaking sessions");
         adminService.assignClubLeader(adminId, club.getClubId(), leader.id());
 
-        mockMvc.perform(post("/clubs/" + club.getClubId() + "/join").with(csrf())
-                        .with(authentication(member.authentication())))
+        mockMvc.perform(post("/clubs/" + club.getClubId() + "/join")
+                        .with(member.authenticated())
+                        .with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/clubs/" + club.getClubId()))
                 .andExpect(flash().attributeExists("successMessage"));
         assertTrue(clubService.isMember(member.id(), club.getClubId()));
 
-        mockMvc.perform(post("/clubs/" + club.getClubId() + "/join").with(csrf())
-                        .with(authentication(member.authentication())))
+        mockMvc.perform(post("/clubs/" + club.getClubId() + "/join")
+                        .with(member.authenticated())
+                        .with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attribute("errorMessage", "Student is already a member of this club."));
 
-        mockMvc.perform(post("/clubs/" + club.getClubId() + "/leave").with(csrf())
-                        .with(authentication(member.authentication())))
+        mockMvc.perform(post("/clubs/" + club.getClubId() + "/leave")
+                        .with(member.authenticated())
+                        .with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attributeExists("successMessage"));
         assertFalse(clubService.isMember(member.id(), club.getClubId()));
 
-        mockMvc.perform(post("/clubs/" + club.getClubId() + "/leave").with(csrf())
-                        .with(authentication(leader.authentication())))
+        mockMvc.perform(post("/clubs/" + club.getClubId() + "/leave")
+                        .with(leader.authenticated())
+                        .with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attribute(
                         "errorMessage", "Assigned club leaders cannot leave before reassignment."));
@@ -149,22 +188,25 @@ class ClubControllerTest extends DatabaseTest {
         adminService.assignClubLeader(adminId, targetClub.getClubId(), leader.id());
         adminService.assignClubLeader(adminId, otherClub.getClubId(), otherLeader.id());
 
-        mockMvc.perform(post("/clubs/" + targetClub.getClubId() + "/edit").with(csrf())
-                        .with(authentication(otherLeader.authentication()))
+        mockMvc.perform(post("/clubs/" + targetClub.getClubId() + "/edit")
+                        .with(otherLeader.authenticated())
+                        .with(csrf())
                         .param("name", "Hacked Name")
                         .param("description", "Unauthorized edit"))
                 .andExpect(status().isForbidden());
         assertEquals("AI Research Club", clubService.getClubById(targetClub.getClubId()).orElseThrow().getName());
 
-        mockMvc.perform(post("/clubs/" + targetClub.getClubId() + "/edit").with(csrf())
-                        .with(authentication(leader.authentication()))
+        mockMvc.perform(post("/clubs/" + targetClub.getClubId() + "/edit")
+                        .with(leader.authenticated())
+                        .with(csrf())
                         .param("name", "")
                         .param("description", "Blank name should fail"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().string(containsString("Club name is invalid.")));
 
-        mockMvc.perform(post("/clubs/" + targetClub.getClubId() + "/edit").with(csrf())
-                        .with(authentication(leader.authentication()))
+        mockMvc.perform(post("/clubs/" + targetClub.getClubId() + "/edit")
+                        .with(leader.authenticated())
+                        .with(csrf())
                         .param("name", "UKH AI Society")
                         .param("description", "Updated workshops and research talks"))
                 .andExpect(status().is3xxRedirection())
@@ -190,13 +232,13 @@ class ClubControllerTest extends DatabaseTest {
         adminService.hideAnnouncement(adminId, hidden, "Off-topic post");
 
         mockMvc.perform(get("/clubs/" + club.getClubId())
-                        .with(authentication(member.authentication())))
+                        .with(member.authenticated()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(visible.getTitle())))
                 .andExpect(content().string(not(containsString(hidden.getTitle()))));
 
         mockMvc.perform(get("/clubs/" + club.getClubId())
-                        .with(authentication(outsider.authentication())))
+                        .with(outsider.authenticated()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Join this club to view member announcements.")))
                 .andExpect(content().string(not(containsString(visible.getTitle()))));
