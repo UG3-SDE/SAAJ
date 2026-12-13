@@ -10,6 +10,8 @@
 <div th:replace="~{fragments/layout :: header}"></div>
 
 <main class="container">
+    <div th:if="${successMessage}" class="alert alert-success" role="status" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-error" role="alert" th:text="${errorMessage}"></div>
     <section class="hero">
         <h1 th:text="${profile.displayName}">Student name</h1>
         <dl>
@@ -32,6 +34,34 @@
         <ul th:unless="${#lists.isEmpty(profile.interests)}">
             <li th:each="interest : ${profile.interests}" th:text="${interest}">Interest</li>
         </ul>
+    </section>
+    <section th:if="${canEdit}" class="panel" aria-labelledby="edit-profile-heading">
+        <h2 id="edit-profile-heading">Edit Profile</h2>
+        <form class="stack-form" th:action="@{/students/{id}/edit(id=${studentId})}" method="post">
+            <div class="field">
+                <label for="profileName">Display name</label>
+                <input id="profileName" type="text" name="displayName" th:value="${profile.displayName}" required>
+            </div>
+            <div class="field">
+                <label for="profileDepartment">Department</label>
+                <input id="profileDepartment" type="text" name="department" th:value="${profile.department}" required>
+            </div>
+            <div class="field">
+                <label for="profileYear">Year of study</label>
+                <input id="profileYear" type="number" name="yearOfStudy" min="1" th:value="${profile.yearOfStudy}" required>
+            </div>
+            <div class="field">
+                <label for="profileCourses">Courses (one per line)</label>
+                <textarea id="profileCourses" name="courses" rows="4" th:text="${coursesText}"></textarea>
+            </div>
+            <div class="field">
+                <label for="profileInterests">Interests (one per line)</label>
+                <textarea id="profileInterests" name="interests" rows="4" th:text="${interestsText}"></textarea>
+            </div>
+            <div class="action-row">
+                <button type="submit" class="btn btn-primary">Save Profile</button>
+            </div>
+        </form>
     </section>
 </main>
 
