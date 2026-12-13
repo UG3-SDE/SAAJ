@@ -67,9 +67,9 @@ public class GroupController {
     public String create(@ModelAttribute("form") GroupForm form, Authentication authentication, Model model) {
         Long studentId = requireStudent(authentication);
         try {
-            Group group = groups.createGroup(form.courseTopic(), parseMeetingTime(form.meetingDateTime()),
-                    form.venue(), parseCapacity(form.maxCapacity()), studentId, parseClubId(form.clubId()),
-                    form.description());
+            GroupDetailsInput details = form.parseDetails();
+            Group group = groups.createGroup(details.courseTopic(), details.meetingTime(), details.venue(),
+                    details.capacity(), studentId, parseClubId(form.clubId()), details.description());
             return redirectToGroup(group.getId());
         } catch (IllegalArgumentException rejected) {
             model.addAttribute("groupError", rejected.getMessage());
@@ -130,9 +130,9 @@ public class GroupController {
             Authentication authentication, RedirectAttributes flash) {
         Long studentId = requireStudent(authentication);
         try {
-            GroupService.EditResult result = groups.editGroupWithResult(groupId, studentId, form.courseTopic(),
-                    parseMeetingTime(form.meetingDateTime()), form.venue(), parseCapacity(form.maxCapacity()),
-                    form.description());
+            GroupDetailsInput details = form.parseDetails();
+            GroupService.EditResult result = groups.editGroupWithResult(groupId, studentId, details.courseTopic(),
+                    details.meetingTime(), details.venue(), details.capacity(), details.description());
             switch (result) {
                 case UPDATED -> flash.addFlashAttribute("groupMessage", "Study group updated.");
                 case GROUP_UNAVAILABLE ->
@@ -229,5 +229,13 @@ public class GroupController {
     /** Binds scheduling inputs without accepting an identity or role from the request. */
     public record GroupForm(String courseTopic, String meetingDateTime, String venue,
             String maxCapacity, String clubId, String description) {
+        private GroupDetailsInput parseDetails() {
+            return new GroupDetailsInput(courseTopic, parseMeetingTime(meetingDateTime), venue,
+                    parseCapacity(maxCapacity), description);
+        }
+    }
+
+    private record GroupDetailsInput(String courseTopic, LocalDateTime meetingTime, String venue,
+            int capacity, String description) {
     }
 }
