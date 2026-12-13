@@ -1,2 +1,16 @@
 /target/
 *.class
+
+# Local environment and secret files
+.env
+.env.*
+application-local.properties
+*.pem
+*.key
+
+# Local IDE and OS files
+.vscode/
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
