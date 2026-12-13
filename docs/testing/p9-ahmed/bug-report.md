@@ -9,7 +9,7 @@
 | Environment | Java 21, Spring Boot 3.4.5, PostgreSQL 16 |
 | Severity | Critical |
 | Priority | High |
-| Status | Open on `be1bc4f` (fix branch `feature/club-auth-hardening` prepared to close via `Fixes #86`) |
+| Status | Fixed in PR #88 (closed GitHub Issue `#86` via `Fixes #86`; verified by GitHub Actions Maven suite) |
 
 ## Steps to reproduce
 
