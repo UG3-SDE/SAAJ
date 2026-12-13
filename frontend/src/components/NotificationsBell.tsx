@@ -207,11 +207,15 @@ export default function NotificationsBell() {
         }}
         aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
         aria-expanded={open}
-        className="relative inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-white transition hover:bg-white/20"
+        className={`relative inline-flex h-10 w-10 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-xl transition ${
+          open
+            ? 'bg-white/[0.16] text-white ring-1 ring-white/20'
+            : 'text-white/75 hover:bg-white/[0.1] hover:text-white'
+        }`}
       >
-        <Bell size={18} />
+        <Bell size={16} />
         {unreadCount > 0 && (
-          <span className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-500 px-1 text-[10px] font-bold text-white ring-2 ring-navy-950">
+          <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-500 px-1 font-mono text-[9.5px] font-bold text-white ring-2 ring-navy-950">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
