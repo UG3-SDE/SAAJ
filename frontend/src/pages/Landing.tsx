@@ -6,13 +6,6 @@ import { ArrowRight, BookOpen, Building2, ShieldCheck, X } from 'lucide-react'
 import { getOrCreateModalRoot, useModalAccessibility } from '../components/ModalPortal'
 import { useAuth } from '../lib/auth'
 import { useCampus } from '../campus/CampusContext'
-import type { CampusViewpoint } from '../campus/types'
-
-const PERSPECTIVES: { id: Exclude<CampusViewpoint, 'entrance'>; label: string }[] = [
-  { id: 'aerial', label: 'Aerial' },
-  { id: 'courtyard', label: 'Courtyard' },
-  { id: 'east-wing', label: 'East Wing' },
-]
 
 const PILLARS = [
   {
@@ -52,7 +45,6 @@ export default function Landing() {
   const overviewTrigger = useRef<HTMLButtonElement>(null)
   const dialog = useRef<HTMLDivElement>(null)
 
-  const activeViewpoint = campus?.landingViewpoint ?? 'aerial'
   const reducedMotion = campus?.reducedMotion ?? false
 
   useModalAccessibility({
@@ -137,39 +129,6 @@ export default function Landing() {
             </button>
           </div>
         </motion.section>
-
-        {/* Minimal Camera Perspective Selector (unified photorealistic system) */}
-        <motion.div
-          initial={reducedMotion ? false : { opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}
-          className="self-start lg:self-end"
-        >
-          <div
-            role="group"
-            aria-label="Campus camera perspectives"
-            className="glass-pill inline-flex items-center gap-0.5 rounded-full p-1"
-          >
-            {PERSPECTIVES.map((vp) => {
-              const active = activeViewpoint === vp.id
-              return (
-                <button
-                  key={vp.id}
-                  type="button"
-                  onClick={() => campus?.setLandingViewpoint(vp.id)}
-                  aria-pressed={active}
-                  className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-medium transition-all duration-200 ${
-                    active
-                      ? 'bg-white text-slate-950 shadow-2xs'
-                      : 'text-white/82 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  {vp.label}
-                </button>
-              )
-            })}
-          </div>
-        </motion.div>
       </div>
 
       {/* Campus Overview Modal Sheet (portaled outside z-20 main so it sits cleanly above the z-30 public header) */}

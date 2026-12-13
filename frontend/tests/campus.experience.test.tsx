@@ -28,12 +28,11 @@ describe('UKHConnect Unified Photorealistic Campus Experience', () => {
     expect(screen.queryByRole('button', { name: /^3D$/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Photo$/i })).not.toBeInTheDocument()
 
-    // Unified camera perspective selector
-    expect(screen.getByRole('button', { name: 'Aerial' })).toHaveAttribute('aria-pressed', 'true')
-    await userEvent.click(screen.getByRole('button', { name: 'Courtyard' }))
-    expect(screen.getByRole('button', { name: 'Courtyard' })).toHaveAttribute('aria-pressed', 'true')
-    await userEvent.click(screen.getByRole('button', { name: 'East Wing' }))
-    expect(screen.getByRole('button', { name: 'East Wing' })).toHaveAttribute('aria-pressed', 'true')
+    // Landing stays on the top (aerial) view with no camera perspective switcher
+    expect(screen.queryByRole('group', { name: /Campus camera perspectives/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Aerial' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Courtyard' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'East Wing' })).not.toBeInTheDocument()
 
     // Open and close Campus overview sheet
     await userEvent.click(screen.getByRole('button', { name: /Campus overview/i }))
