@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,6 +33,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  * (US-03, US-04, US-05, NFR-06, NFR-07).
  */
 @Controller
+@ConditionalOnProperty(name = "ukh.ui.mode", havingValue = "thymeleaf")
 @RequestMapping("/clubs")
 public class ClubController {
 

@@ -1,0 +1,63 @@
+{
+  "name": "UKHConnect — University of Kurdistan Hewlêr",
+  "short_name": "UKHConnect",
+  "description": "Campus lecture timetable, academic calendar, free classrooms, student clubs, and course study groups for UKH students.",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#071328",
+  "theme_color": "#0b1a36",
+  "icons": [
+    {
+      "src": "/ukh-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/ukh-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/ukh-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/ukh-app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Academic Calendar",
+      "short_name": "Calendar",
+      "url": "/calendar",
+      "description": "View your combined personal lectures and study groups"
+    },
+    {
+      "name": "Lecture Timetable",
+      "short_name": "Timetable",
+      "url": "/schedules",
+      "description": "View UKH weekly lecture timetables"
+    },
+    {
+      "name": "Free Rooms Now",
+      "short_name": "Free Rooms",
+      "url": "/schedules?tab=rooms",
+      "description": "Find empty classrooms on campus"
+    },
+    {
+      "name": "Study Groups",
+      "short_name": "Study Groups",
+      "url": "/study-groups",
+      "description": "Join or organize a study session"
+    }
+  ]
+}

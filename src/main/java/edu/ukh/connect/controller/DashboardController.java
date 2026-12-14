@@ -5,6 +5,7 @@ import edu.ukh.connect.security.AuthenticatedAccountResolver;
 import edu.ukh.connect.service.DashboardService;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,6 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 /** Renders club activity and upcoming study groups for the signed-in student (US-06, US-12). */
 @Controller
+@ConditionalOnProperty(name = "ukh.ui.mode", havingValue = "thymeleaf")
 public class DashboardController {
 
     private final DashboardService dashboard;

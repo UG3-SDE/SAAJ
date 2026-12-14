@@ -4,6 +4,7 @@ import edu.ukh.connect.service.PasswordRecoveryService;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Objects;
 import org.springframework.http.HttpHeaders;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 /** Handles password recovery forms without exposing account existence or reset links in request URLs. */
 @Controller
+@ConditionalOnProperty(name = "ukh.ui.mode", havingValue = "thymeleaf")
 public class PasswordRecoveryController {
     private static final String UPDATE_PASSWORD_VIEW = "update-password";
 

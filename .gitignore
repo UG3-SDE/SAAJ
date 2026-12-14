@@ -14,3 +14,7 @@ application-local.properties
 *.iml
 .DS_Store
 Thumbs.db
+
+# Frontend dependencies and build artifacts
+frontend/node_modules/
+frontend/dist/

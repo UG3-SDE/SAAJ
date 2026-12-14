@@ -3,8 +3,10 @@ package edu.ukh.connect.security;
 import edu.ukh.connect.repository.UserRepository;
 import edu.ukh.connect.service.AdminService;
 import edu.ukh.connect.service.AuthenticationService;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
@@ -39,6 +41,8 @@ public class AccountSecurityConfiguration {
     }
 
     @Bean
+    @Order(2)
+    @ConditionalOnProperty(name = "ukh.ui.mode", havingValue = "thymeleaf")
     SecurityFilterChain accountSecurityFilterChain(HttpSecurity http, AuthenticationManager authenticationManager,
             SecurityContextRepository securityContexts, HttpSessionCsrfTokenRepository csrfTokens,
             UserRepository users) throws Exception {
