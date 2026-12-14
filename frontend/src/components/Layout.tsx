@@ -14,7 +14,7 @@ export default function Layout() {
         >
           <Outlet />
         </main>
-        <footer className="mt-10 border-t border-slate-900/[0.07] py-7 pb-24 text-center text-xs text-slate-500 md:pb-8 [@media(max-height:460px)]:pb-8">
+        <footer className="mt-10 border-t border-slate-900/[0.07] py-7 pb-24 text-center text-xs text-slate-500 lg:pb-8 [@media(max-height:460px)]:pb-8">
           <span className="font-medium text-slate-700">UKHConnect</span> · University of Kurdistan
           Hewlêr ·{' '}
           <Link className="font-medium text-slate-700 underline underline-offset-2 hover:text-navy-950" to="/about">

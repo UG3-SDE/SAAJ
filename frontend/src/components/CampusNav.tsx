@@ -193,13 +193,13 @@ export default function CampusNav() {
       </nav>
       <QuickSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
 
-      {/* Mobile bottom navigation bar — hidden on very short landscape/keyboard viewports (<= 460px height) so forms remain unobstructed */}
+      {/* Mobile & tablet-portrait bottom navigation bar — hidden once desktop nav appears at lg (1024px) or on very short landscape/keyboard viewports (<= 460px height) */}
       <nav
         aria-label="Mobile quick navigation"
-        className="fixed inset-x-3 bottom-2.5 z-30 md:hidden [@media(max-height:460px)]:hidden"
+        className="fixed inset-x-3 bottom-2.5 z-30 lg:hidden [@media(max-height:460px)]:hidden"
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
-        <div className="glass-dark-card grid grid-cols-5 items-center rounded-2xl p-1 text-white">
+        <div className="glass-dark-card mx-auto grid max-w-lg grid-cols-5 items-center rounded-2xl p-1 text-white">
           {[
             { to: '/dashboard', label: 'Home', Icon: Home },
             { to: '/calendar', label: 'Calendar', Icon: CalendarDays },

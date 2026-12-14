@@ -477,7 +477,7 @@ export default function CalendarGrid({
     return (
       <div className="glass-surface overflow-hidden rounded-3xl">
         <div className="overflow-x-auto">
-          <div className="grid min-w-[680px] grid-cols-7 divide-x divide-slate-200/75">
+          <div className="grid min-w-[780px] grid-cols-7 divide-x divide-slate-200/75">
             {week.days.map((dateIso, idx) => {
               const hdr = formatShortDayHeader(dateIso)
               const isToday = dateIso === todayIso

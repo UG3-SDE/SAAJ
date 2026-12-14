@@ -131,7 +131,7 @@ export default function StudyGroups() {
               <div
                 role="tablist"
                 aria-label="Study group status"
-                className="inline-flex rounded-full border border-slate-200/90 bg-slate-100/80 p-1 shadow-inner"
+                className="inline-flex max-w-full overflow-x-auto rounded-full border border-slate-200/90 bg-slate-100/80 p-1 shadow-inner"
               >
                 {TABS.map((t) => {
                   const active = tab === t.id
@@ -142,7 +142,7 @@ export default function StudyGroups() {
                       role="tab"
                       aria-selected={active}
                       onClick={() => setTab(t.id)}
-                      className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                      className={`shrink-0 whitespace-nowrap cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                         active
                           ? 'bg-navy-950 text-white shadow-sm'
                           : 'text-slate-600 hover:text-navy-950'
