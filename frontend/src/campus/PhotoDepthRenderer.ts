@@ -366,19 +366,15 @@ export class PhotoDepthRenderer {
 
   private preloadAssets(initialViewpoint: CampusViewpoint) {
     const initialLayer = CAMERA_SHOTS[initialViewpoint].layer
-
-    // Load the immediately visible photograph first for instant arrival, then warm up transition layers
-    this.loadLayer(initialLayer).then(() => {
-      if (this.disposed) return
-      for (const id of Object.keys(PHOTO_LAYERS) as PhotoLayerId[]) {
-        if (id === initialLayer) continue
-        void this.loadLayer(id)
-      }
-    })
+    void this.loadLayer(initialLayer)
   }
 
   public goTo(viewpoint: CampusViewpoint) {
     if (this.disposed) return
+    const targetLayer = CAMERA_SHOTS[viewpoint].layer
+    if (!this.layers.has(targetLayer)) {
+      void this.loadLayer(targetLayer)
+    }
     this.director.goTo(viewpoint)
   }
 

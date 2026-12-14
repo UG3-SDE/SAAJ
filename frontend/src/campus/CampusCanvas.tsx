@@ -121,35 +121,22 @@ export default function CampusCanvas() {
           webglActive && glPainted ? 'opacity-0 pointer-events-none' : 'opacity-100'
         }`}
       >
-        {(['aerial', 'courtyard', 'entrance', 'east'] as const).map((id) => {
-          const spec = PHOTO_LAYERS[id]
-          const isVisible = fallbackLayer === id
+        {(() => {
+          const spec = PHOTO_LAYERS[fallbackLayer]
           const scale =
-            id === 'courtyard' && isVisible
-              ? 'scale-[1.28] translate-y-[-6%]'
-              : isVisible
-                ? 'scale-[1.04]'
-                : 'scale-100'
-          const softBlur =
-            id === 'entrance' && isAuthRoute ? 'blur-[6px] brightness-[0.94]' : 'blur-0'
-
+            fallbackLayer === 'courtyard' ? 'scale-[1.28] translate-y-[-6%]' : 'scale-[1.04]'
           return (
-            <picture
-              key={id}
-              className={`absolute inset-0 block transition-all duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                isVisible ? 'opacity-100' : 'opacity-0'
-              }`}
-            >
+            <picture className="absolute inset-0 block transition-all duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)] opacity-100">
               <source srcSet={spec.src} type="image/webp" />
               <img
                 src={spec.fallbackSrc}
                 alt=""
                 decoding="async"
-                className={`h-full w-full object-cover object-center will-change-transform transition-all duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)] ${scale} ${softBlur}`}
+                className={`h-full w-full object-cover object-center will-change-transform transition-all duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)] ${scale}`}
               />
             </picture>
           )
-        })}
+        })()}
         {!webglActive && <PosterFlight viewpoint={viewpoint} reduced={reducedMotion} />}
       </div>
 
