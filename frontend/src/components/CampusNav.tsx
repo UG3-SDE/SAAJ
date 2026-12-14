@@ -97,15 +97,12 @@ export default function CampusNav() {
       <div className="glass-nav flex h-[54px] items-center justify-between gap-2 rounded-[20px] px-2 sm:px-3">
         <CampusBrand />
 
-        <nav
-          aria-label="Campus"
-          className="hidden items-center gap-0.5 rounded-xl bg-white/[0.045] p-1 ring-1 ring-inset ring-white/[0.08] lg:flex"
-        >
+        <nav aria-label="Campus" className="hidden h-full items-center gap-1 lg:flex">
           {primary.map(([path, label]) => (
             <NavLink
               key={path}
               to={path}
-              className="rounded-[9px] px-3.5 py-1.5 text-[13px] font-medium tracking-[-0.01em] text-white/68 transition-all duration-150 hover:bg-white/[0.06] hover:text-white aria-[current=page]:bg-white/[0.15] aria-[current=page]:font-semibold aria-[current=page]:text-white aria-[current=page]:ring-1 aria-[current=page]:ring-white/[0.18] aria-[current=page]:shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_4px_12px_-4px_rgba(4,10,24,0.45)]"
+              className="relative inline-flex h-full items-center px-3.5 text-[13.5px] font-medium tracking-[-0.01em] text-white/62 transition-colors duration-150 hover:text-white aria-[current=page]:font-semibold aria-[current=page]:text-white after:pointer-events-none after:absolute after:inset-x-3 after:bottom-0 after:h-[2px] after:rounded-t-full after:bg-white after:opacity-0 after:transition-opacity after:duration-150 aria-[current=page]:after:opacity-100 aria-[current=page]:after:shadow-[0_0_10px_rgba(255,255,255,0.65)]"
             >
               {label}
             </NavLink>
