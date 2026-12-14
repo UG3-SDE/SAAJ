@@ -1,0 +1,14 @@
+
+.git
+.github
+target
+frontend/node_modules
+frontend/dist
+.vscode
+.idea
+**/.env
+**/.env.*
+**/application-local.properties
+**/*.pem
+**/*.key
+*.log
