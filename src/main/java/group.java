@@ -1,3 +1,4 @@
+
 import java.time.LocalDateTime;
 import java.util.Objects;
 
@@ -12,7 +13,11 @@ public class Group {
     private Long clubId;
     private GroupStatus status;
 
-    
+    public enum GroupStatus {
+        ACTIVE,
+        CANCELLED
+    }
+
     public Group(
             String courseTopic,
             LocalDateTime meetingDateTime,
@@ -22,21 +27,20 @@ public class Group {
             Long clubId,
             GroupStatus status) {
 
-        this.organizerId = Objects.requireNonNull(
-            organizerId, "Organizer ID cannot be null");
+        setCourseTopic(courseTopic);
+        setMeetingDateTime(meetingDateTime);
+        setVenue(venue);
+        setMaxCapacity(maxCapacity);
 
+        if (organizerId == null || organizerId <= 0) {
+            throw new IllegalArgumentException(
+                    "Organizer ID must be positive");
+        }
+
+        this.organizerId = organizerId;
         this.clubId = clubId;
-        this.status = GroupStatus.ACTIVE;
-    
+        this.status = Objects.requireNonNull(status);
     }
-
-    public enum GroupStatus {
-        ACTIVE,
-        CANCELLED
-    }
-
-
-    // GETTERS
 
     public Long getId() {
         return id;
@@ -70,15 +74,11 @@ public class Group {
         return status;
     }
 
-    
-    // SETTERS
-
-     public void setId(Long id) {
+    public void setId(Long id) {
         if (id == null || id <= 0) {
             throw new IllegalArgumentException(
                     "Group ID must be positive");
         }
-
         this.id = id;
     }
 
@@ -87,43 +87,36 @@ public class Group {
             throw new IllegalArgumentException(
                     "Course topic cannot be empty");
         }
-
-        this.courseTopic = courseTopic;
+        this.courseTopic = courseTopic.trim();
     }
 
     public void setMeetingDateTime(LocalDateTime meetingDateTime) {
         this.meetingDateTime = Objects.requireNonNull(
-                meetingDateTime, "Meeting date and time cannot be null");
+                meetingDateTime,
+                "Meeting date and time cannot be null");
     }
 
-    public void setLocation(String venue) {
+    public void setVenue(String venue) {
         if (venue == null || venue.isBlank()) {
             throw new IllegalArgumentException(
                     "Venue cannot be empty");
         }
-
-        this.venue = venue;
+        this.venue = venue.trim();
     }
 
     public void setMaxCapacity(int maxCapacity) {
         if (maxCapacity <= 0) {
             throw new IllegalArgumentException(
-                    "Maximum capacity must be greater than zero");
+                    "Maximum capacity must be positive");
         }
-
         this.maxCapacity = maxCapacity;
     }
 
-
-    // BUSINESS LOGIC
-
-    // Checks whether the group can accept another participant.
     public boolean hasAvailableSeat(int currentParticipants) {
         return currentParticipants >= 0
                 && currentParticipants < maxCapacity;
     }
 
-    // Checks whether the group is active and has not ended.
     public boolean isJoinable(
             int currentParticipants,
             LocalDateTime currentTime) {
@@ -133,20 +126,18 @@ public class Group {
                 && hasAvailableSeat(currentParticipants);
     }
 
-    // Update the study group's information.
     public void updateDetails(
             String courseTopic,
             LocalDateTime meetingDateTime,
-            String location,
+            String venue,
             int maxCapacity) {
 
         setCourseTopic(courseTopic);
         setMeetingDateTime(meetingDateTime);
-        setLocation(location);
+        setVenue(venue);
         setMaxCapacity(maxCapacity);
     }
 
-    // Cancel the study group
     public void cancel() {
         this.status = GroupStatus.CANCELLED;
     }
