@@ -40,6 +40,7 @@ function renderWithAuth(
           refreshSession: async () => {},
           login: async () => mockUserA,
           register: async () => mockUserA,
+          activate: async () => mockUserA,
           logout: async () => {},
           requestPasswordRecovery: async () => {},
           resetPassword: async () => {},

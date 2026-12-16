@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import {
@@ -84,6 +84,7 @@ describe('Centralized REST API client (api.ts)', () => {
 describe('Spring Boot AuthPages & Password Recovery', () => {
   afterEach(() => {
     invalidateCsrfToken()
+    vi.useRealTimers()
     vi.restoreAllMocks()
   })
 
@@ -128,41 +129,177 @@ describe('Spring Boot AuthPages & Password Recovery', () => {
     expect(await screen.findByText('Student Dashboard Loaded')).toBeInTheDocument()
   })
 
-  it('registers, auto-signs in, and navigates to /account/edit (US-01 AC1)', async () => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+  const initial = { step: 'EMAIL', flowId: '', maskedEmail: '', expiresSeconds: 0, resendSeconds: 0 }
+  const pending = {
+    step: 'CODE', flowId: 'pending', maskedEmail: 'd•••@ukh.edu.krd', expiresSeconds: 600, resendSeconds: 60,
+  }
+  const verified = { ...pending, step: 'REGISTER', flowId: 'proof' }
+  const session = { id: '55', displayName: 'Dara Student', admin: false, leader: false }
+
+  function startVerification(
+    respond: (url: string) => Response,
+    route = '/register',
+  ) {
+    const requests: Array<{ url: string; body: unknown }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input)
       if (url === '/api/auth/session') return jsonResponse(401)
-      if (url === '/api/auth/csrf') {
-        return jsonResponse(200, {
-          token: 'csrf-reg',
-          headerName: 'X-CSRF-TOKEN',
-          parameterName: '_csrf',
-        })
-      }
-      if (url === '/api/auth/register') return new Response(null, { status: 201 })
-      if (url === '/api/auth/login') {
-        return jsonResponse(200, { id: '55', displayName: 'Dara Student', admin: false, leader: false })
-      }
-      return jsonResponse(404)
+      if (url === '/api/auth/csrf') return jsonResponse(200, { token: 'csrf-reg', headerName: 'X-CSRF-TOKEN' })
+      if (init?.method === 'POST') requests.push({ url, body: JSON.parse(String(init.body)) })
+      return respond(url)
     })
 
+    function Destination() {
+      const { user } = useAuth()
+      return <div>Signed in as {user?.displayName}</div>
+    }
+
     render(
-      <MemoryRouter initialEntries={['/register']}>
+      <MemoryRouter initialEntries={[route]}>
         <AuthProvider>
           <Routes>
+            <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
-            <Route path="/account/edit" element={<div>Edit Profile Destination</div>} />
+            <Route path="/account/edit" element={<><span>Edit profile</span><Destination /></>} />
+            <Route path="/dashboard" element={<><span>Dashboard</span><Destination /></>} />
           </Routes>
         </AuthProvider>
       </MemoryRouter>,
     )
+    return requests
+  }
 
-    await userEvent.type(screen.getByLabelText('Display name'), 'Dara Student')
+  it('requires a UKH inbox, accepts a pasted leading zero and uses the completed registration session', async () => {
+    const student = userEvent.setup()
+    const requests = startVerification((url) => {
+      if (url === '/api/auth/verification') return jsonResponse(200, initial)
+      if (url === '/api/auth/verification/request') return jsonResponse(200, pending)
+      if (url === '/api/auth/verification/verify') return jsonResponse(200, verified)
+      if (url === '/api/auth/register') return jsonResponse(201, session)
+      return jsonResponse(404)
+    })
+    const email = await screen.findByLabelText('UKH email')
+    const send = screen.getByRole('button', { name: 'Send verification code' })
+    await student.type(email, 'dara@gmail.com')
+    await student.click(send)
+    expect(screen.getByRole('alert')).toHaveTextContent(/@ukh.edu.krd/)
+    expect(requests).toEqual([])
+    await student.clear(email)
+    await student.type(email, 'Dara@UKH.EDU.KRD')
+    await student.click(send)
+    const code = await screen.findByLabelText('Verification code')
+    expect(code).toHaveAttribute('autocomplete', 'one-time-code')
+    expect(screen.getByText(/d•••@ukh.edu.krd/)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /resend in/i })).toBeDisabled()
+    await student.click(code)
+    await student.paste('012 345')
+    await student.click(screen.getByRole('button', { name: 'Verify email' }))
+    await student.type(await screen.findByLabelText('Display name'), 'Dara Student')
+    await student.type(screen.getByLabelText(/password/i), 'secure-password-123')
+    await student.click(screen.getByRole('button', { name: 'Create account' }))
+    expect(await screen.findByText('Edit profile')).toBeInTheDocument()
+    expect(screen.getByText('Signed in as Dara Student')).toBeInTheDocument()
+    expect(requests).toEqual([
+      { url: '/api/auth/verification/request', body: { email: 'dara@ukh.edu.krd' } },
+      { url: '/api/auth/verification/verify', body: { flowId: 'pending', code: '012345' } },
+      { url: '/api/auth/register', body: { flowId: 'proof', displayName: 'Dara Student', password: 'secure-password-123' } },
+    ])
+  })
+
+  it('resumes a challenge after refresh, handles invalid codes and resends using the new flow', async () => {
+    const requests = startVerification((url) => {
+      if (url.endsWith('/resend')) return jsonResponse(200, { ...pending, flowId: 'replacement' })
+      if (url.endsWith('/verify')) return jsonResponse(400, { detail: 'Invalid or expired code.' })
+      return jsonResponse(200, { ...pending, resendSeconds: 0 })
+    })
+    const code = await screen.findByLabelText('Verification code')
+    await userEvent.type(code, '032')
+    const verify = screen.getByRole('button', { name: 'Verify email' })
+    await userEvent.click(verify)
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter the six digits')
+    expect(requests).toHaveLength(0)
+    await userEvent.click(screen.getByRole('button', { name: 'Resend code' }))
+    expect(code).toHaveValue('')
+    expect(screen.getByText(/New code sent/)).toBeInTheDocument()
+    await userEvent.type(code, '012345')
+    await userEvent.click(verify)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid or expired code')
+    expect(requests).toEqual([
+      { url: '/api/auth/verification/resend', body: { flowId: 'pending' } },
+      { url: '/api/auth/verification/verify', body: { flowId: 'replacement', code: '012345' } },
+    ])
+    await userEvent.click(screen.getByRole('button', { name: 'Change email' }))
+    expect(screen.getByLabelText('UKH email')).toHaveValue('')
+    expect(screen.queryByLabelText('Verification code')).not.toBeInTheDocument()
+  })
+
+  it('enables resend on schedule and hides the code form after expiry', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    await act(async () => {
+      startVerification(() => jsonResponse(200, { ...pending, resendSeconds: 30, expiresSeconds: 60 }))
+    })
+    expect(screen.getByRole('button', { name: /Resend in/ })).toBeDisabled()
+    act(() => { vi.advanceTimersByTime(30000) })
+    expect(screen.getByRole('button', { name: 'Resend code' })).toBeEnabled()
+    act(() => { vi.advanceTimersByTime(30000) })
+    expect(screen.queryByRole('button', { name: 'Verify email' })).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('code expired')
+    expect(screen.getByRole('button', { name: 'Verify again' })).toBeEnabled()
+  })
+
+  it('retries a failed verification status check without sending a new code', async () => {
+    let attempts = 0
+    const requests = startVerification(() =>
+      ++attempts === 1 ? jsonResponse(503, { detail: 'Temporary error' }) : jsonResponse(200, pending),
+    )
+    expect(await screen.findByText('Temporary error')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByLabelText('Verification code')).toBeInTheDocument()
+    expect(requests).toHaveLength(0)
+  })
+
+  it('shows mail delivery errors, lets the user retry and handles an already verified account', async () => {
+    let failed = false
+    startVerification((url) => {
+      if (url.endsWith('/request') && !failed) {
+        failed = true
+        return jsonResponse(503, { detail: 'Delivery is unavailable.' })
+      }
+      if (url.endsWith('/request')) return jsonResponse(200, pending)
+      if (url.endsWith('/verify')) return jsonResponse(200, { ...pending, step: 'LOGIN' })
+      return jsonResponse(200, initial)
+    })
+    await userEvent.type(await screen.findByLabelText('UKH email'), 'student@ukh.edu.krd')
+    const send = screen.getByRole('button', { name: 'Send verification code' })
+    await userEvent.click(send)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Delivery is unavailable')
+    await userEvent.click(send)
+    await userEvent.type(await screen.findByLabelText('Verification code'), '012345')
+    await userEvent.click(screen.getByRole('button', { name: 'Verify email' }))
+    expect(await screen.findByText('Already verified')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login')
+    expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument()
+  })
+
+  it('lets an unverified login resume existing account activation without creating another account', async () => {
+    const requests = startVerification((url) => {
+      if (url.endsWith('/login')) return jsonResponse(403, { detail: 'Verify your email before signing in.' })
+      if (url.endsWith('/activate')) return jsonResponse(200, session)
+      return jsonResponse(200, { ...verified, step: 'EXISTING' })
+    }, '/login')
     await userEvent.type(screen.getByLabelText('Email'), 'dara@ukh.edu.krd')
-    await userEvent.type(screen.getByLabelText(/Password/i), 'secure-password-123')
-    await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
-
-    expect(await screen.findByText('Edit Profile Destination')).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Password'), 'current-password')
+    await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Verify your email' }))
+    await userEvent.type(await screen.findByLabelText('Current password'), 'current-password')
+    await userEvent.click(screen.getByRole('button', { name: 'Verify and log in' }))
+    expect(await screen.findByText('Dashboard')).toBeInTheDocument()
+    expect(screen.getByText('Signed in as Dara Student')).toBeInTheDocument()
+    expect(requests.at(-1)).toEqual({
+      url: '/api/auth/verification/activate',
+      body: { flowId: 'proof', password: 'current-password' },
+    })
   })
 
   it('handles password recovery request and single-use fragment token reset', async () => {
@@ -281,6 +418,7 @@ describe('US-13 & US-14 AdminDashboard governance and moderation', () => {
       refreshSession: async () => {},
       login: async () => ({ id: '1', displayName: 'Admin User' }),
       register: async () => ({ id: '1', displayName: 'Admin User' }),
+      activate: async () => ({ id: '1', displayName: 'Admin User' }),
       logout: async () => {},
       requestPasswordRecovery: async () => {},
       resetPassword: async () => {},

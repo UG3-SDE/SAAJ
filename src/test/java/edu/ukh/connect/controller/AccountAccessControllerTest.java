@@ -7,15 +7,21 @@ import edu.ukh.connect.repository.UserRepository;
 import edu.ukh.connect.security.AuthenticatedAccountResolver;
 import edu.ukh.connect.service.AdminService;
 import edu.ukh.connect.service.AuthenticationService;
+import edu.ukh.connect.service.VerifiedAccounts;
+import edu.ukh.connect.service.EmailVerificationService;
 import edu.ukh.connect.service.PasswordHasher;
+import edu.ukh.connect.service.VerificationMailDelivery;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -28,6 +34,9 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.authenticated;
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.unauthenticated;
 import static org.springframework.security.web.context.HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY;
@@ -41,7 +50,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 /** Verifies browser account access and the persisted HTTP identity boundary for US-01. */
-@AutoConfigureMockMvc
+@AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 class AccountAccessControllerTest extends DatabaseTest {
 
     private static final String FIXTURE_PASSWORD = "sample-http-password";
@@ -53,18 +62,20 @@ class AccountAccessControllerTest extends DatabaseTest {
     @Autowired private UserRepository users;
     @Autowired private AdminService adminService;
     @Autowired private JdbcTemplate sql;
+    @MockitoBean private VerificationMailDelivery mail;
 
     @Test
     void registrationCreatesAnOrdinaryStudentAndSignsInWithAFreshSession() throws Exception {
-        String email = "browser.student@example.test";
-        MvcResult form = loadForm("/register");
+        String email = "browser.student@ukh.edu.krd";
+        MvcResult form = verifyInbox(email, "REGISTER");
+        assertTrue(users.findByNormalizedEmail(email).isEmpty());
         MockHttpSession beforeRegistration = sessionOf(form);
         String oldSessionId = beforeRegistration.getId();
         CsrfToken beforeAuthentication = tokenOf(form);
 
         MvcResult registration = mockMvc.perform(registrationForm(
-                        submitForm(form, "/register"), " Browser.Student@Example.Test ", FIXTURE_PASSWORD)
-                        .param("role", "ADMIN"))
+                        submitForm(form, "/register"), "different@ukh.edu.krd", FIXTURE_PASSWORD)
+                        .param("flowId", flowId(form)).param("role", "ADMIN"))
                 .andExpect(redirectedUrl("/"))
                 .andExpect(authenticated().withUsername(email).withRoles("STUDENT"))
                 .andReturn();
@@ -77,6 +88,7 @@ class AccountAccessControllerTest extends DatabaseTest {
 
         Student student = assertInstanceOf(Student.class, users.findByNormalizedEmail(email).orElseThrow());
         assertEquals("Web Student", student.getDisplayName());
+        assertTrue(users.findByNormalizedEmail("different@ukh.edu.krd").isEmpty());
         assertFalse(adminService.isAdmin(student.getUserId()));
         assertEquals(student.getUserId(), accountResolver.resolveStudentId(authentication).orElseThrow());
 
@@ -89,32 +101,78 @@ class AccountAccessControllerTest extends DatabaseTest {
     }
 
     @Test
-    void invalidAndDuplicateRegistrationRemainOnTheFormWithoutSigningIn() throws Exception {
-        String email = "existing.web.student@example.test";
-        Student existing = accountService.register("Existing Web Student", email, FIXTURE_PASSWORD,
-                "Engineering", 2);
+    void verificationRequiredBeforeAccountCreationAndExternalAddressesRejected() throws Exception {
         long countBefore = users.count();
         MvcResult form = loadForm("/register");
-
+        mockMvc.perform(post("/register").session(sessionOf(form))
+                        .param("action", "request").param("email", "csrf.student@ukh.edu.krd"))
+                .andExpect(status().isForbidden())
+                .andExpect(unauthenticated());
         mockMvc.perform(registrationForm(submitForm(form, "/register"),
-                        "fresh.web.student@example.test", "short"))
+                        "skip.step@ukh.edu.krd", FIXTURE_PASSWORD))
+                .andExpect(view().name("register"))
+                .andExpect(model().attributeExists("registrationError"))
+                .andExpect(content().string(not(containsString(FIXTURE_PASSWORD))))
+                .andExpect(unauthenticated());
+        mockMvc.perform(submitForm(form, "/register")
+                        .param("action", "request").param("email", "outside@example.test"))
+                .andExpect(view().name("register"))
+                .andExpect(model().attribute("step", "EMAIL"))
+                .andExpect(model().attributeExists("registrationError"))
+                .andExpect(unauthenticated());
+        verifyNoInteractions(mail);
+        assertEquals(countBefore, users.count());
+    }
+
+    @Test
+    void existingVerifiedAddressGoesToSignInAfterMailboxProof() throws Exception {
+        String email = "existing.web.student@ukh.edu.krd";
+        Student existing = VerifiedAccounts.register(accountService, "Existing Web Student", email, FIXTURE_PASSWORD,
+                "Engineering", 2);
+        long countBefore = users.count();
+        MvcResult form = verifyInbox(email, "LOGIN");
+        assertTrue(form.getResponse().getContentAsString().contains("already registered"));
+        assertEquals(countBefore, users.count());
+        assertEquals(existing.getUserId(), users.findByNormalizedEmail(email).orElseThrow().getUserId());
+    }
+
+    @Test
+    void existingAccountRequiresCurrentPasswordAfterMailboxProof() throws Exception {
+        String email = "unverified.web.student@ukh.edu.krd";
+        Student existing = VerifiedAccounts.register(accountService, "Returning Student", email, FIXTURE_PASSWORD, "Science", 1);
+        sql.update("update accounts set email_verified_at = null where user_id = ?", existing.getUserId());
+        MvcResult form = verifyInbox(email, "EXISTING");
+        mockMvc.perform(submitForm(form, "/register").param("action", "activate")
+                        .param("flowId", flowId(form)).param("password", "incorrect-password"))
+                .andExpect(view().name("register"))
+                .andExpect(model().attributeExists("registrationError"))
+                .andExpect(content().string(not(containsString("incorrect-password"))))
+                .andExpect(unauthenticated());
+        mockMvc.perform(submitForm(form, "/register").param("action", "activate")
+                        .param("flowId", flowId(form)).param("password", FIXTURE_PASSWORD))
+                .andExpect(redirectedUrl("/"))
+                .andExpect(authenticated().withUsername(email).withRoles("STUDENT"));
+        assertEquals(existing.getUserId(), users.findByNormalizedEmail(email).orElseThrow().getUserId());
+        assertTrue(sql.queryForObject("select email_verified_at is not null from accounts where user_id = ?",
+                Boolean.class, existing.getUserId()));
+    }
+
+    @Test
+    void invalidPasswordsRemainOnTheFormWithoutSigningIn() throws Exception {
+        String email = "fresh.web.student@ukh.edu.krd";
+        long countBefore = users.count();
+        MvcResult form = verifyInbox(email, "REGISTER");
+
+        mockMvc.perform(registrationForm(submitForm(form, "/register"), email, "short")
+                        .param("flowId", flowId(form)))
                 .andExpect(status().isOk())
                 .andExpect(view().name("register"))
                 .andExpect(model().attributeExists("registrationError"))
                 .andExpect(content().string(containsString("at least 8 characters")))
                 .andExpect(unauthenticated());
-        mockMvc.perform(registrationForm(submitForm(form, "/register"),
-                        " Existing.Web.Student@Example.Test ", FIXTURE_PASSWORD))
-                .andExpect(status().isOk())
-                .andExpect(view().name("register"))
-                .andExpect(model().attributeExists("registrationError"))
-                .andExpect(content().string(containsString("already registered")))
-                .andExpect(content().string(not(containsString(FIXTURE_PASSWORD))))
-                .andExpect(unauthenticated());
-
         String overlong = "x".repeat(AuthenticationService.MAX_PASSWORD_LENGTH + 1);
         MvcResult rejected = mockMvc.perform(registrationForm(submitForm(form, "/register"),
-                        "overlong.web.student@example.test", overlong))
+                        email, overlong).param("flowId", flowId(form)))
                 .andExpect(status().isOk())
                 .andExpect(view().name("register"))
                 .andExpect(model().attributeExists("registrationError"))
@@ -128,13 +186,13 @@ class AccountAccessControllerTest extends DatabaseTest {
         assertTrue(rejected.getFlashMap().isEmpty());
 
         assertEquals(countBefore, users.count());
-        assertEquals(existing.getUserId(), users.findByNormalizedEmail(email).orElseThrow().getUserId());
+        assertTrue(users.findByNormalizedEmail(email).isEmpty());
     }
 
     @Test
     void loginAndRegistrationRequireCsrfAndInvalidLoginsShareOneResponse() throws Exception {
         String email = "existing.login.student@example.test";
-        accountService.register("Existing Login Student", email, FIXTURE_PASSWORD, "Engineering", 2);
+        VerifiedAccounts.register(accountService, "Existing Login Student", email, FIXTURE_PASSWORD, "Engineering", 2);
 
         mockMvc.perform(post("/login").param("email", email).param("password", FIXTURE_PASSWORD))
                 .andExpect(status().isForbidden())
@@ -158,6 +216,7 @@ class AccountAccessControllerTest extends DatabaseTest {
         mockMvc.perform(get("/login").session(sessionOf(form)).param("error", ""))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Invalid email or password.")))
+                .andExpect(content().string(containsString("Verify your UKH email")))
                 .andExpect(content().string(not(containsString(email))));
     }
 
@@ -167,6 +226,7 @@ class AccountAccessControllerTest extends DatabaseTest {
         User admin = new User("Browser Admin");
         admin.setCredentials(email, passwordHasher.hash(FIXTURE_PASSWORD));
         Long adminId = users.saveAndFlush(admin).getUserId();
+        sql.update("update accounts set email_verified_at = now() where user_id = ?", adminId);
         sql.update("insert into administrators values (?)", adminId);
 
         MvcResult form = loadForm("/login");
@@ -212,9 +272,9 @@ class AccountAccessControllerTest extends DatabaseTest {
     void signInSessionCarriesClubMembershipAndProtectsClubWrites() throws Exception {
         String memberEmail = "club.session.member@example.test";
         String nonmemberEmail = "club.session.visitor@example.test";
-        Student member = accountService.register("Session Club Member", memberEmail, FIXTURE_PASSWORD,
+        Student member = VerifiedAccounts.register(accountService, "Session Club Member", memberEmail, FIXTURE_PASSWORD,
                 "Engineering", 2);
-        Student nonmember = accountService.register("Session Club Visitor", nonmemberEmail, FIXTURE_PASSWORD,
+        Student nonmember = VerifiedAccounts.register(accountService, "Session Club Visitor", nonmemberEmail, FIXTURE_PASSWORD,
                 "Engineering", 2);
         Long clubId = sql.queryForObject("""
                 insert into clubs (name, category, description)
@@ -256,6 +316,42 @@ class AccountAccessControllerTest extends DatabaseTest {
                 .andExpect(content().string(containsString(announcement)));
     }
 
+    private MvcResult verifyInbox(String email, String expectedStep) throws Exception {
+        MvcResult initial = loadForm("/register");
+        MockHttpSession session = sessionOf(initial);
+        mockMvc.perform(submitForm(initial, "/register").param("action", "request")
+                        .param("email", " " + email.toUpperCase(java.util.Locale.ROOT) + " "))
+                .andExpect(redirectedUrl("/register"))
+                .andExpect(unauthenticated());
+        ArgumentCaptor<String> code = ArgumentCaptor.forClass(String.class);
+        verify(mail).send(eq(email), code.capture());
+        MvcResult challenge = mockMvc.perform(get("/register").session(session))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("step", "CODE"))
+                .andExpect(content().string(containsString("autocomplete=\"one-time-code\"")))
+                .andExpect(content().string(not(containsString(email))))
+                .andExpect(content().string(not(containsString("name=\"password\""))))
+                .andReturn();
+
+        mockMvc.perform(submitForm(challenge, "/register").param("action", "verify")
+                        .param("code", code.getValue()).param("flowId", flowId(challenge)))
+                .andExpect(redirectedUrl("/register"))
+                .andExpect(unauthenticated());
+        return mockMvc.perform(get("/register").session(session))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("step", expectedStep))
+                .andExpect(unauthenticated())
+                .andReturn();
+    }
+
+    private static String flowId(MvcResult form) throws Exception {
+        var verification = (EmailVerificationService.Status) form.getModelAndView().getModel().get("verification");
+        String html = form.getResponse().getContentAsString();
+        assertTrue(html.contains("name=\"flowId\""));
+        assertTrue(html.contains("value=\"" + verification.flowId() + "\""));
+        return verification.flowId();
+    }
+
     private MockHttpSession signIn(String email) throws Exception {
         return sessionOf(mockMvc.perform(submitForm(loadForm("/login"), "/login")
                         .param("email", email).param("password", FIXTURE_PASSWORD))
@@ -295,7 +391,7 @@ class AccountAccessControllerTest extends DatabaseTest {
 
     private static MockHttpServletRequestBuilder registrationForm(
             MockHttpServletRequestBuilder request, String email, String password) {
-        return request.param("displayName", "Web Student").param("email", email)
+        return request.param("action", "register").param("displayName", "Web Student").param("email", email)
                 .param("password", password).param("department", "Engineering").param("yearOfStudy", "2");
     }
 

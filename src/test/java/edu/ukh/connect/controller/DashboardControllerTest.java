@@ -4,6 +4,7 @@ import edu.ukh.connect.DatabaseTest;
 import edu.ukh.connect.model.Student;
 import edu.ukh.connect.service.AdminService;
 import edu.ukh.connect.service.AuthenticationService;
+import edu.ukh.connect.service.VerifiedAccounts;
 import edu.ukh.connect.service.ClubService;
 import edu.ukh.connect.service.GroupService;
 import java.time.LocalDateTime;
@@ -143,7 +144,7 @@ class DashboardControllerTest extends DatabaseTest {
     private TestStudent registerAndSignIn(String name) throws Exception {
         String email = UUID.randomUUID() + "@example.test";
         String password = UUID.randomUUID().toString();
-        Student student = accounts.register(name, email, password, "Engineering", 2);
+        Student student = VerifiedAccounts.register(accounts, name, email, password, "Engineering", 2);
         MvcResult login = mockMvc.perform(post("/login").with(csrf()).param("email", email).param("password", password))
                 .andExpect(redirectedUrl("/"))
                 .andExpect(authenticated().withUsername(email))

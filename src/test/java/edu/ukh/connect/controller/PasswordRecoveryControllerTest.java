@@ -3,6 +3,7 @@ package edu.ukh.connect.controller;
 import edu.ukh.connect.DatabaseTest;
 import edu.ukh.connect.model.Student;
 import edu.ukh.connect.service.AuthenticationService;
+import edu.ukh.connect.service.VerifiedAccounts;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
@@ -181,7 +182,7 @@ class PasswordRecoveryControllerTest extends DatabaseTest {
     }
 
     private Student register(String email) {
-        return accounts.register("Recovery Test Student", email, ORIGINAL_PASSWORD, "Science", 2);
+        return VerifiedAccounts.register(accounts, "Recovery Test Student", email, ORIGINAL_PASSWORD, "Science", 2);
     }
 
     private void requestReset(String email) throws Exception {

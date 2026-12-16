@@ -233,7 +233,7 @@ class WebAndInputSecurityTest extends DatabaseTest {
         User admin = userRepository.saveAndFlush(new User(displayName));
         String email = "web.admin." + admin.getUserId() + "@ukh.edu.krd";
         jdbcTemplate.update("insert into administrators(user_id) values (?)", admin.getUserId());
-        jdbcTemplate.update("update accounts set email = ?, password_hash = ? where user_id = ?",
+        jdbcTemplate.update("update accounts set email = ?, password_hash = ?, email_verified_at = now() where user_id = ?",
                 email, TEST_PASSWORD_HASH, admin.getUserId());
         entityManager.flush();
         entityManager.clear();
@@ -248,7 +248,7 @@ class WebAndInputSecurityTest extends DatabaseTest {
         Student student = userRepository.saveAndFlush(
                 new Student(displayName, "Engineering", 2, List.of("CSE301"), List.of("Web")));
         String email = "web.student." + student.getUserId() + "@ukh.edu.krd";
-        jdbcTemplate.update("update accounts set email = ?, password_hash = ? where user_id = ?",
+        jdbcTemplate.update("update accounts set email = ?, password_hash = ?, email_verified_at = now() where user_id = ?",
                 email, TEST_PASSWORD_HASH, student.getUserId());
         entityManager.flush();
         entityManager.clear();

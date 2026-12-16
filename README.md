@@ -42,14 +42,14 @@ UKH Connect combines Team SAAJ's authoritative Spring Boot backend (`src/main/ja
 | `controller/` | `SpaController` (default React SPA routing via `ukh.ui.mode=spa`) and gated legacy Thymeleaf controllers (`ukh.ui.mode=thymeleaf`) |
 | `config/` | Spring transaction and application configuration |
 | `frontend/` | React 19, TypeScript, Vite, Tailwind CSS frosted-glass SPA, Vitest suite, and PWA assets (packaged into `BOOT-INF/classes/static/` by Maven) |
-| `src/main/resources/db/migration/` | Versioned Flyway SQL schema migrations (`V1`–`V9`) |
+| `src/main/resources/db/migration/` | Versioned Flyway SQL schema migrations (`V1`–`V10`) |
 | `src/test/java/edu/ukh/connect/` | Unit, persistence, security, concurrency, and REST/SPA integration tests |
 
-### Database Schema (`PostgreSQL 16 + Flyway V1–V9 + Hibernate`)
+### Database Schema (`PostgreSQL 16 + Flyway V1–V10 + Hibernate`)
 
 | Tables | Relationship & Owner |
 | --- | --- |
-| `accounts`, `students`, `student_courses`, `student_interests`, `password_recovery` | Shared account ID with PBKDF2 credentials, credential versioning, expiring reset tokens, and ordered course/interest lists (`UserRepository`, `PasswordRecoveryRepository`). |
+| `accounts`, `students`, `student_courses`, `student_interests`, `password_recovery`, `email_verifications` | Shared account ID with PBKDF2 credentials, credential versioning, email verification, expiring reset tokens, and ordered course/interest lists. |
 | `clubs`, `club_memberships`, `club_leaders`, `club_creation_requests` | One membership per student per club; leadership references membership; row-locked student club creation proposals (`ClubRepository`, `ClubRequestService`). |
 | `announcements` | Belongs to one club with member-scoped visibility and optional author/update metadata (`AnnouncementRepository`). |
 | `study_groups`, `group_participants` | Organizer occupies the first seat; `GroupService` locks rows before seat changes (`GroupRepository`, `ParticipantRepository`). |
@@ -117,7 +117,7 @@ mvn spring-boot:run "-Dspring-boot.run.profiles=dev"
 
 Open **[http://localhost:8080](http://localhost:8080)** (or run the packaged JAR with `java -jar target/ukh-connect-0.1.0-SNAPSHOT.jar --spring.profiles.active=dev`).
 
-> **First-Time Sign-In (`ukh_dev`):** The seeded demo accounts in `db/demo/V1_1__synthetic_campus.sql` intentionally have no passwords. Register a new account at `http://localhost:8080/register`, then sign in at `/login`. To test `/admin` locally, grant admin privileges to your registered account:
+> **First-Time Sign-In (`ukh_dev`):** The seeded demo accounts in `db/demo/V1_1__synthetic_campus.sql` intentionally have no passwords. Configure a local SMTP catcher and register a synthetic `@ukh.edu.krd` address at `http://localhost:8080/register`. Enter the code from the catcher, then finish creating the account. To test `/admin` locally, grant admin privileges to your registered account:
 > ```sql
 > INSERT INTO administrators (user_id)
 > SELECT user_id FROM accounts WHERE lower(email) = lower('your-email@ukh.edu.krd')
@@ -126,15 +126,19 @@ Open **[http://localhost:8080](http://localhost:8080)** (or run the packaged JAR
 >
 > **UI Mode:** The app serves the React SPA by default (`ukh.ui.mode=spa`). To serve the legacy Thymeleaf views instead, run with `-Dukh.ui.mode=thymeleaf`.
 >
-> **Migrations & Fixtures:** Flyway applies `V1`–`V9` automatically and Hibernate validates mappings. The `dev` and `test` profiles also seed synthetic campus fixtures (`db/demo/`) once per schema in `Asia/Baghdad`. Integration tests create and clean up isolated schemas in `ukh_test` automatically; remote connections require `sslmode=verify-full`.
+> **Migrations & Fixtures:** Flyway applies `V1`–`V10` automatically and Hibernate validates mappings. The `dev` and `test` profiles also seed synthetic campus fixtures (`db/demo/`) once per schema in `Asia/Baghdad`. Integration tests create and clean up isolated schemas in `ukh_test` automatically. Remote test connections require `sslmode=verify-full`.
 
-### Password Recovery Email & Production Notes
+### Account email
 
 Set `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, and `SPRING_MAIL_PASSWORD` for your SMTP provider. Keep provider credentials in the deployment environment. Set `UKH_RECOVERY_FROM` to the provider's verified sender address and `UKH_RECOVERY_PUBLIC_BASE_URL` to the public app origin, such as `https://ukh.example.org`.
 
+Verification uses the same SMTP server and defaults to the recovery sender. Set `UKH_VERIFICATION_FROM` to use a different verified sender. A missing sender or mail server prevents registration from issuing a usable code. Use a separate sender configuration and database on staging.
+
 SMTP defaults to authenticated STARTTLS. For a provider that uses implicit TLS on port 465, set `UKH_SMTP_SSL=true` and `UKH_SMTP_STARTTLS=false`. A local SMTP catcher can use `UKH_SMTP_AUTH=false` and `UKH_SMTP_STARTTLS=false` with `http://localhost:8080` as the app origin. Leaving the recovery settings unset lets local development start without SMTP.
 
-**Forgot password?** sends a single-use link (`/update-password#token=...`) to the account's registered address. Links expire after 20 minutes and a successful reset ends existing sign-in sessions. For HTTPS production deployments, set `SERVER_SERVLET_SESSION_COOKIE_SECURE=true`.
+**Existing accounts.** Migration V10 leaves existing addresses unverified. Current sessions expire and users with a UKH address can verify their inbox and enter their current password to recover access to the same account. Before production rollout, confirm mail delivery and review administrator accounts, users with other email domains, and users who cannot prove both inbox access and their current password. Those cases require manual identity review and a supported recovery path.
+
+**Forgot password?** sends a single-use link to the verified address. Links expire after 20 minutes and a successful reset ends existing sign-in sessions. For HTTPS deployments, set `SERVER_SERVLET_SESSION_COOKIE_SECURE=true`.
 
 ---
 

@@ -11,6 +11,9 @@
 <main class="container account-page">
     <h1>Sign in</h1>
     <p class="alert alert-error" role="alert" th:if="${param.error != null}">Invalid email or password.</p>
+    <p th:if="${param.error != null}">Already have an account that needs verification?
+        <a th:href="@{/register}">Verify your UKH email</a> to finish signing in.
+    </p>
     <p class="alert alert-success" role="status" th:if="${param.logout != null}">You have signed out.</p>
     <p class="alert alert-success" role="status" th:if="${param.reset != null}">Password updated. Sign in with your new password.</p>
     <form class="stack-form" th:action="@{/login}" method="post">

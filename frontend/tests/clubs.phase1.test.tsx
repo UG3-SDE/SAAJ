@@ -22,6 +22,7 @@ const baseAuth = {
   refreshSession: async () => {},
   login: async () => mockLeaderUser,
   register: async () => mockLeaderUser,
+  activate: async () => mockLeaderUser,
   logout: async () => {},
   requestPasswordRecovery: async () => {},
   resetPassword: async () => {},

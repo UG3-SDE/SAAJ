@@ -1,4 +1,4 @@
-package edu.ukh.connect.api;
+package edu.ukh.connect.security;
 
 import java.time.Duration;
 import java.util.HashMap;
@@ -7,13 +7,14 @@ import org.springframework.stereotype.Component;
 
 /** Applies bounded, per-client authentication limits for a single application instance. */
 @Component
-class AuthenticationLimits {
+public class AuthenticationLimits {
     private static final long WINDOW = Duration.ofMinutes(1).toNanos();
     private static final int MAX_CLIENTS = 10_000;
     private final Map<String, Integer> attempts = new HashMap<>();
     private long windowStart = System.nanoTime();
 
-    synchronized boolean allow(String action, String address, int limit) {
+    /** Returns false once a client has exhausted the one-minute budget for this action. */
+    public synchronized boolean allow(String action, String address, int limit) {
         long now = System.nanoTime();
         if (now - windowStart >= WINDOW) {
             attempts.clear();

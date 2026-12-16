@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Inheritance;
 import jakarta.persistence.InheritanceType;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import java.util.Locale;
 import org.hibernate.annotations.DynamicUpdate;
 import java.util.function.Predicate;
@@ -42,6 +43,20 @@ public class User {
     @JsonIgnore
     @Column(name = "password_hash")
     private String passwordHash;
+    @JsonIgnore
+    @Column(name = "email_verified_at")
+    private Instant emailVerifiedAt;
+
+    /** Returns whether this account has proven control of its current email. */
+    @JsonIgnore
+    public boolean isEmailVerified() {
+        return emailVerifiedAt != null;
+    }
+
+    /** Records the completion of an email verification challenge. */
+    public void markEmailVerified() {
+        emailVerifiedAt = Instant.now();
+    }
 
     @Column(name = "credential_version", insertable = false, updatable = false)
     private long credentialVersion;
@@ -104,6 +119,9 @@ public class User {
             throw new IllegalArgumentException("Password hash is required.");
         }
 
+        if (!normalizedEmail.equals(this.email)) {
+            emailVerifiedAt = null;
+        }
         this.email = normalizedEmail;
         this.passwordHash = passwordHash;
     }
