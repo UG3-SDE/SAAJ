@@ -1,5 +1,6 @@
 package edu.ukh.connect.api;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -14,10 +15,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AuthenticationLimitsTest {
     private static final String ACTION = "login";
     private static final String ADDRESS = "10.0.0.1";
-    /** Same value as the private MAX_CLIENTS cap in AuthenticationLimits. */
+    /** Matches {@code AuthenticationLimits.MAX_CLIENTS}. */
     private static final int MAX_TRACKED_CLIENTS = 10_000;
 
-    private final AuthenticationLimits limits = new AuthenticationLimits();
+    private AuthenticationLimits limits;
+
+    @BeforeEach
+    void setUp() {
+        limits = new AuthenticationLimits();
+    }
 
     /** 1 is the lowest limit, 5 is the recovery limit and 12 is the login limit. */
     @ParameterizedTest
