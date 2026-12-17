@@ -70,6 +70,7 @@ class AdminControllerTest extends DatabaseTest {
     private Long createAccount(User account) {
         String email = account.getDisplayName().toLowerCase(Locale.ROOT).replace(' ', '.') + "@example.test";
         account.setCredentials(email, "unused-test-hash");
+        account.markEmailVerified();
         return userRepository.saveAndFlush(account).getUserId();
     }
 

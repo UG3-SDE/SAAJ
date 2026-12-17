@@ -64,7 +64,7 @@ class DataPrivacySecurityTest extends DatabaseTest {
         String storedHash = "$2a$10$syntheticBcryptHashValueForSecurityTest123456";
 
         jdbcTemplate.update(
-                "update accounts set email = ?, password_hash = ? where user_id = ?",
+                "update accounts set email = ?, password_hash = ?, email_verified_at = now() where user_id = ?",
                 rawEmail, storedHash, student.getUserId());
         entityManager.clear();
 

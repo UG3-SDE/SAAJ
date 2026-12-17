@@ -5,6 +5,7 @@ import edu.ukh.connect.model.PublicStudentProfile;
 import edu.ukh.connect.model.Student;
 import edu.ukh.connect.repository.UserRepository;
 import edu.ukh.connect.service.AuthenticationService;
+import edu.ukh.connect.service.VerifiedAccounts;
 import edu.ukh.connect.service.StudentService;
 import java.util.List;
 import java.util.UUID;
@@ -50,7 +51,7 @@ class StudentControllerTest extends DatabaseTest {
     void signedInStudentSeesOnlyPublicProfileFields() throws Exception {
         String targetEmail = "profile-target@example.test";
         String targetPassword = UUID.randomUUID().toString();
-        Student target = accounts.register("Profile Target", targetEmail, targetPassword, "Engineering", 3);
+        Student target = VerifiedAccounts.register(accounts, "Profile Target", targetEmail, targetPassword, "Engineering", 3);
         students.updateProfile(target.getUserId(), target.getUserId(), "Profile Target", "Engineering", 3,
                 List.of("Software Engineering"), List.of("Robotics <Lab>"));
 
@@ -152,7 +153,7 @@ class StudentControllerTest extends DatabaseTest {
     private TestStudent registerStudent() throws Exception {
         String email = UUID.randomUUID() + "@example.test";
         String password = UUID.randomUUID().toString();
-        Student student = accounts.register("Profile Viewer", email, password, "Engineering", 2);
+        Student student = VerifiedAccounts.register(accounts, "Profile Viewer", email, password, "Engineering", 2);
         MockHttpSession session = (MockHttpSession) mockMvc.perform(post("/login").with(csrf())
                         .param("email", email).param("password", password))
                 .andExpect(authenticated().withUsername(email))

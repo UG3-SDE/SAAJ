@@ -12,7 +12,7 @@ import org.springframework.security.web.authentication.logout.SecurityContextLog
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** Clears signed-in sessions whose credentials have since been reset. */
+/** Ends sessions when credentials change or email ownership is unverified. */
 final class AccountSessionFilter extends OncePerRequestFilter {
     private final UserRepository users;
     private final SecurityContextLogoutHandler logout = new SecurityContextLogoutHandler();
@@ -34,11 +34,12 @@ final class AccountSessionFilter extends OncePerRequestFilter {
 
     private boolean credentialsChanged(Authentication authentication) {
         if (authentication.getPrincipal() instanceof AccountSessionPrincipal principal) {
-            return !users.existsByUserIdAndCredentialVersion(principal.userId(), principal.credentialVersion());
+            return !users.existsByUserIdAndCredentialVersionAndEmailVerifiedAtIsNotNull(
+                    principal.userId(), principal.credentialVersion());
         }
         // Sessions created before credential versioning used the normalized email as their principal.
         if (authentication.getPrincipal() instanceof String email) {
-            return users.findCredentialVersionByNormalizedEmail(email).orElse(0L) > 0;
+            return users.findCredentialVersionByNormalizedEmail(email).orElse(-1L) != 0;
         }
         return false;
     }

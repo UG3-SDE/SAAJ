@@ -52,7 +52,7 @@ public class AuthenticationService {
      *         field is invalid; no account is created in these cases
      */
     @Transactional
-    public Student register(String displayName, String email, String password,
+    Student register(String displayName, String email, String password,
             String department, Integer yearOfStudy) {
         requireValidPassword(password);
         String normalizedEmail = User.normalizeEmail(email);
@@ -63,6 +63,7 @@ public class AuthenticationService {
         Student student = new Student(displayName, department, yearOfStudy,
                 List.of(), List.of());
         student.setCredentials(normalizedEmail, hasher.hash(password));
+        student.markEmailVerified();
 
         try {
             return users.saveAndFlush(student);
@@ -87,6 +88,34 @@ public class AuthenticationService {
      */
     @Transactional(readOnly = true)
     public User signIn(String email, String password) {
+        User user = checkCredentials(email, password);
+        if (!user.isEmailVerified()) {
+            throw new VerificationRequired();
+        }
+        return user;
+    }
+
+    /** Raised only after the password was checked, so email lookups remain private. */
+    public static final class VerificationRequired extends SecurityException {
+        private VerificationRequired() {
+            super("Verify your UKH email before signing in.");
+        }
+    }
+
+    /** Called only while consuming a verified email proof in the same transaction. */
+    void activate(String email, String password) {
+        User user;
+        try {
+            user = checkCredentials(email, password);
+        } catch (SecurityException incorrect) {
+            throw new IllegalArgumentException("Enter the current password for this account.");
+        }
+        if (users.activate(user.getUserId(), email, user.getCredentialVersion()) != 1) {
+            throw new IllegalArgumentException("This account has changed. Please sign in again.");
+        }
+    }
+
+    private User checkCredentials(String email, String password) {
         if (password == null || password.length() > MAX_PASSWORD_LENGTH) {
             throw new SecurityException(SIGN_IN_FAILED);
         }

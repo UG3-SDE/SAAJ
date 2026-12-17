@@ -6,7 +6,7 @@ import { baghdadInputToIso } from './time'
  * - User.MAX_DISPLAY_NAME_LENGTH = 50
  * - Student.MAX_DEPARTMENT_LENGTH = 100, MAX_STUDY_YEAR = 6, MAX_LIST_SIZE = 20, MAX_LIST_ITEM_LENGTH = 50
  * - Club.MAX_SHORT_DESCRIPTION_LENGTH = 160, MAX_DESCRIPTION_LENGTH = 500
- * - IdentityService BCrypt password = 8 chars min, 72 UTF-8 bytes max
+ * - AuthenticationService password length = 8–128 UTF-16 code units
  */
 export const MAX_DISPLAY_NAME_LENGTH = 50
 export const MAX_DEPARTMENT_LENGTH = 100
@@ -17,8 +17,6 @@ export const MAX_INTERESTS = 20
 export const MAX_INTEREST_LENGTH = 50
 export const MAX_CLUB_SHORT_DESCRIPTION_LENGTH = 160
 export const MAX_CLUB_DESCRIPTION_LENGTH = 500
-
-const utf8Encoder = new TextEncoder()
 
 /** Trims surrounding whitespace and collapses internal runs of whitespace to a single space. */
 export function normalizeEntry(value: string): string {
@@ -33,10 +31,15 @@ export function hasCaseInsensitiveDuplicate(items: string[], candidate: string):
 export const passwordSchema = z
   .string()
   .min(8, 'Password must be at least 8 characters')
-  .refine(
-    (pw) => utf8Encoder.encode(pw).length <= 72,
-    'Password must be at most 72 UTF-8 bytes',
-  )
+  .max(128, 'Password must be at most 128 characters')
+
+export const universityEmailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254, 'Email address is too long')
+  .email('Enter a valid email address')
+  .endsWith('@ukh.edu.krd', 'Use your UKH email address ending in @ukh.edu.krd')
 
 export const registerSchema = z.object({
   displayName: z
@@ -48,7 +51,6 @@ export const registerSchema = z.object({
         .min(1, 'Enter a display name')
         .max(MAX_DISPLAY_NAME_LENGTH, `Max ${MAX_DISPLAY_NAME_LENGTH} characters`),
     ),
-  email: z.string().trim().email('Enter a valid email'),
   password: passwordSchema,
 })
 

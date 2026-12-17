@@ -116,7 +116,7 @@ class StudentProfileAndResolverSecurityTest extends DatabaseTest {
         Student student = userRepository.saveAndFlush(
                 new Student(displayName, "Computer Science", 3, List.of("CSE301"), List.of("Security")));
         String email = "profile.student." + student.getUserId() + "@ukh.edu.krd";
-        jdbcTemplate.update("update accounts set email = ?, password_hash = ? where user_id = ?",
+        jdbcTemplate.update("update accounts set email = ?, password_hash = ?, email_verified_at = now() where user_id = ?",
                 email, TEST_PASSWORD_HASH, student.getUserId());
         entityManager.flush();
         entityManager.clear();
@@ -127,7 +127,7 @@ class StudentProfileAndResolverSecurityTest extends DatabaseTest {
         User admin = userRepository.saveAndFlush(new User(displayName));
         String email = "profile.admin." + admin.getUserId() + "@ukh.edu.krd";
         jdbcTemplate.update("insert into administrators(user_id) values (?)", admin.getUserId());
-        jdbcTemplate.update("update accounts set email = ?, password_hash = ? where user_id = ?",
+        jdbcTemplate.update("update accounts set email = ?, password_hash = ?, email_verified_at = now() where user_id = ?",
                 email, TEST_PASSWORD_HASH, admin.getUserId());
         entityManager.flush();
         entityManager.clear();

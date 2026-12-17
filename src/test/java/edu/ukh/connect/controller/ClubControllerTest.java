@@ -77,7 +77,7 @@ class ClubControllerTest extends DatabaseTest {
         Long id = userRepository.saveAndFlush(
                 new Student(name, "Engineering", 2, List.of(), List.of())).getUserId();
         String email = "club.student." + id + "@ukh.edu.krd";
-        sql.update("update accounts set email = ?, password_hash = ? where user_id = ?",
+        sql.update("update accounts set email = ?, password_hash = ?, email_verified_at = now() where user_id = ?",
                 email, TEST_PASSWORD_HASH, id);
         Authentication auth = UsernamePasswordAuthenticationToken.authenticated(
                 email, null, List.of(new SimpleGrantedAuthority("ROLE_STUDENT")));

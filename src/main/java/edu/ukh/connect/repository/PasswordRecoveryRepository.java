@@ -26,7 +26,7 @@ public class PasswordRecoveryRepository {
                 with issued as (
                     insert into password_recovery (user_id, token_digest, requested_at, expires_at)
                     select user_id, ?, current_timestamp, current_timestamp + ? * interval '1 minute'
-                    from accounts where lower(email) = ? and password_hash is not null
+                    from accounts where lower(email) = ? and password_hash is not null and email_verified_at is not null
                     on conflict (user_id) do update set token_digest = excluded.token_digest,
                         requested_at = excluded.requested_at, expires_at = excluded.expires_at
                     where password_recovery.requested_at <= excluded.requested_at - ? * interval '1 second'
@@ -39,7 +39,8 @@ public class PasswordRecoveryRepository {
     /** Removes one unexpired token and returns its account ID only once, even across parallel requests. */
     public Optional<Long> consume(String digest) {
         return sql.queryForList("""
-                delete from password_recovery where token_digest = ? and expires_at > current_timestamp
+                delete from password_recovery r where token_digest = ? and expires_at > current_timestamp
+                    and exists (select 1 from accounts a where a.user_id = r.user_id and a.email_verified_at is not null)
                 returning user_id
                 """, Long.class, digest).stream().findFirst();
     }

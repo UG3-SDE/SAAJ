@@ -72,31 +72,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setUnauthorizedListener(null)
   }, [applySession])
 
-  const login = useCallback(async (email: string, password: string): Promise<SessionUser> => {
+  // Login and both verification completions rotate the session and CSRF token.
+  const authenticate = useCallback(async (path: string, body: object): Promise<SessionUser> => {
     const gen = ++authGenRef.current
-    const payload = await apiRequest<SessionPayload>('/api/auth/login', {
+    const payload = await apiRequest<SessionPayload>(path, {
       method: 'POST',
-      body: { email, password },
+      body,
       suppressUnauthorizedEvent: true,
     })
-    // Login rotates the HTTP session ID and clears the old CSRF token on the server.
     invalidateCsrfToken()
-    if (gen === authGenRef.current) {
-      applySession(payload)
-    }
+    if (gen === authGenRef.current) applySession(payload)
     return { id: payload.id, displayName: payload.displayName }
   }, [applySession])
 
+  const login = useCallback(
+    (email: string, password: string) => authenticate('/api/auth/login', { email, password }),
+    [authenticate],
+  )
+
+  // The verified address is held server-side and cannot be substituted in the final form.
   const register = useCallback(
-    async (displayName: string, email: string, password: string): Promise<SessionUser> => {
-      await apiRequest('/api/auth/register', {
-        method: 'POST',
-        body: { displayName, email, password },
-        suppressUnauthorizedEvent: true,
-      })
-      return login(email, password)
-    },
-    [login],
+    (flowId: string, displayName: string, password: string) =>
+      authenticate('/api/auth/register', { flowId, displayName, password }),
+    [authenticate],
+  )
+
+  const activate = useCallback(
+    (flowId: string, password: string) => authenticate('/api/auth/verification/activate', { flowId, password }),
+    [authenticate],
   )
 
   const logout = useCallback(async (): Promise<void> => {
@@ -147,6 +150,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         refreshSession: () => refreshSession(),
         login,
         register,
+        activate,
         logout,
         requestPasswordRecovery,
         resetPassword,

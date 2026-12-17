@@ -2,6 +2,8 @@ package edu.ukh.connect.api;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.greaterThan;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -14,17 +16,22 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import edu.ukh.connect.DatabaseTest;
+import edu.ukh.connect.service.VerificationMailDelivery;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 /** Verifies the migrated React SPA routes and REST API adapters backed by SAAJ's authoritative services. */
-@AutoConfigureMockMvc
+@AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @TestPropertySource(properties = "ukh.ui.mode=spa")
 class SpaAndRestApiIntegrationTest extends DatabaseTest {
 
@@ -33,6 +40,9 @@ class SpaAndRestApiIntegrationTest extends DatabaseTest {
 
     @Autowired
     private ObjectMapper json;
+
+    @MockitoBean
+    private VerificationMailDelivery mail;
 
     @Test
     void spaRoutesServeReactEntrypointAndApiRejectsAnonymousWithJson401() throws Exception {
@@ -51,20 +61,42 @@ class SpaAndRestApiIntegrationTest extends DatabaseTest {
 
     @Test
     void registerLoginAndExercisePortalScheduleAndProposalApis() throws Exception {
-        MockHttpSession session = new MockHttpSession();
-        String csrf = fetchCsrf(session);
+        MockHttpSession signup = new MockHttpSession();
+        String signupCsrf = fetchCsrf(signup);
+        String email = "migrated.student@ukh.edu.krd";
+        MvcResult requested = mockMvc.perform(post("/api/auth/verification/request")
+                        .session(signup)
+                        .header("X-CSRF-TOKEN", signupCsrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsBytes(Map.of("email", email))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.step").value("CODE"))
+                .andReturn();
+        ArgumentCaptor<String> code = ArgumentCaptor.forClass(String.class);
+        verify(mail).send(eq(email), code.capture());
+        MvcResult verified = mockMvc.perform(post("/api/auth/verification/verify")
+                        .session(signup)
+                        .header("X-CSRF-TOKEN", signupCsrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsBytes(Map.of("code", code.getValue(), "flowId", flowId(requested)))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.step").value("REGISTER"))
+                .andReturn();
 
         mockMvc.perform(post("/api/auth/register")
-                        .session(session)
-                        .header("X-CSRF-TOKEN", csrf)
+                        .session(signup)
+                        .header("X-CSRF-TOKEN", signupCsrf)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"email":"migrated.student@ukh.edu.krd",
-                                 "password":"StrongPassword123!",
-                                 "displayName":"Migrated Student"}
-                                """))
-                .andExpect(status().isCreated());
+                        .content(json.writeValueAsBytes(Map.of("flowId", flowId(verified),
+                                "password", "StrongPassword123!", "displayName", "Migrated Student"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.admin").value(false));
+        mockMvc.perform(get("/api/auth/session").session(signup))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.displayName").value("Migrated Student"));
 
+        MockHttpSession session = new MockHttpSession();
+        String csrf = fetchCsrf(session);
         mockMvc.perform(post("/api/auth/login")
                         .session(session)
                         .header("X-CSRF-TOKEN", csrf)
@@ -178,6 +210,10 @@ class SpaAndRestApiIntegrationTest extends DatabaseTest {
 
         mockMvc.perform(get("/api/auth/session").session(session))
                 .andExpect(status().isUnauthorized());
+    }
+
+    private String flowId(MvcResult result) throws Exception {
+        return json.readTree(result.getResponse().getContentAsString()).get("flowId").asText();
     }
 
     private String fetchCsrf(MockHttpSession session) throws Exception {

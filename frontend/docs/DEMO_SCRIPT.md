@@ -13,7 +13,10 @@ This walkthrough guides evaluators through demonstrating UKH Connect locally.
 
 ## 2. Authentication & Complete Student Profile (`US-01`, `US-02`)
 1. **Sign In / Register**:
-   - Select **Sign up** or **Log in** to trigger the continuous camera descent to the UKH main entrance.
+   - Configure a local SMTP test inbox on the backend for the demonstration. Keep synthetic mail on that test server.
+   - Select **Sign up** and try a personal address. Confirm that the form requests a university email before proceeding.
+   - Enter a synthetic `@ukh.edu.krd` address. Request the code, refresh the same browser tab, and paste the six digits from the test inbox. Confirm that expiry, resend and **Change email** are visible.
+   - Enter a display name and password, then select **Create account**. For an existing unverified account, enter its current password instead.
 2. **Edit Complete Student Profile (`/account/edit`)**:
    - Update Display Name, Department (labelled `Demo: ...`), and Academic Year (`1–6`).
    - Add **Courses** (e.g. `CSE301 Software Engineering`) via `Enter` or **Add course**, and add **Interests** (e.g. `Robotics`, `Cinematography`).
