@@ -9,6 +9,7 @@ import edu.ukh.connect.repository.ClubRepository;
 import edu.ukh.connect.repository.ParticipantRepository;
 import edu.ukh.connect.repository.UserRepository;
 import edu.ukh.connect.service.AuthenticationService;
+import edu.ukh.connect.service.VerifiedAccounts;
 import edu.ukh.connect.service.GroupService;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -67,7 +68,7 @@ class GroupControllerTest extends DatabaseTest {
     @Test
     void signedInStudentCreatesABaghdadMeetingAndOccupiesTheFirstSeat() throws Exception {
         String email = "group-browser-organizer@example.test";
-        Student organizer = accounts.register("HTTP Create Organizer", email, PASSWORD, "Science", 2);
+        Student organizer = VerifiedAccounts.register(accounts, "HTTP Create Organizer", email, PASSWORD, "Science", 2);
         StudentAccount other = student("create-other", "HTTP Create Other");
         LocalDateTime meeting = futureMeeting();
 
@@ -143,6 +144,7 @@ class GroupControllerTest extends DatabaseTest {
         User admin = new User("HTTP Group Admin");
         String adminEmail = "group-admin@example.test";
         admin.setCredentials(adminEmail, "synthetic-test-fixture");
+        admin.markEmailVerified();
         Long adminId = users.saveAndFlush(admin).getUserId();
         sql.update("insert into administrators(user_id) values (?)", adminId);
 
@@ -379,6 +381,7 @@ class GroupControllerTest extends DatabaseTest {
         String email = "group-" + name + "@example.test";
         Student student = new Student(displayName, "Science", 2, List.of(), List.of());
         student.setCredentials(email, "synthetic-test-fixture");
+        student.markEmailVerified();
         return new StudentAccount(users.saveAndFlush(student).getUserId(), email, displayName);
     }
 

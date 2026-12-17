@@ -18,6 +18,8 @@ function renderApp(initialEntries: string[] = ['/']) {
 }
 
 describe('UKHConnect Unified Photorealistic Campus Experience', () => {
+  afterEach(() => vi.restoreAllMocks())
+
   it('renders unified photographic landing with no 3D/Photo toggle, perspective selector, and overview modal', async () => {
     renderApp(['/'])
 
@@ -64,11 +66,15 @@ describe('UKHConnect Unified Photorealistic Campus Experience', () => {
     expect(loginAlerts.length).toBeGreaterThan(0)
 
     // Switch seamlessly to Sign up without leaving the entrance view
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({
+      step: 'EMAIL', maskedEmail: '', flowId: '', resendSeconds: 0, expiresSeconds: 0,
+    }))
     await userEvent.click(screen.getByRole('tab', { name: 'Sign up' }))
     expect(await screen.findByRole('heading', { name: 'Join UKHConnect' })).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
-    expect(await screen.findByText('Enter a display name')).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Send verification code' }))
+    expect(await screen.findByText('Enter a valid email address')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Display name')).not.toBeInTheDocument()
 
     // Return to aerial campus overview
     await userEvent.click(screen.getByRole('link', { name: /Back to campus/i }))

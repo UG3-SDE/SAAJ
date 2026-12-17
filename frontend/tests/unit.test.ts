@@ -1,5 +1,5 @@
 import { baghdadInputToIso, formatBaghdad, isoToBaghdadInput } from '../src/lib/time'
-import { profileSchema, registerSchema } from '../src/lib/schemas'
+import { profileSchema, registerSchema, universityEmailSchema } from '../src/lib/schemas'
 
 describe('Asia/Baghdad display and input anchoring', () => {
   it('shows 12:00 UTC as 15:00 in clean Erbil local time without raw IANA zone suffix', () => {
@@ -15,17 +15,18 @@ describe('Asia/Baghdad display and input anchoring', () => {
 })
 
 describe('validation schemas', () => {
-  it('rejects short or >72-byte passwords and bad emails', () => {
-    expect(
-      registerSchema.safeParse({ displayName: 'A', email: 'nope', password: 'short' }).success,
-    ).toBe(false)
-    expect(
-      registerSchema.safeParse({
-        displayName: 'A',
-        email: 'student@example.test',
-        password: 'x'.repeat(73),
-      }).success,
-    ).toBe(false)
+  it('accepts only the exact university email domain for verification', () => {
+    expect(universityEmailSchema.parse('  A.Student@UKH.EDU.KRD  ')).toBe('a.student@ukh.edu.krd')
+    for (const email of ['a@gmail.com', 'a@sub.ukh.edu.krd', 'a@ukh.edu.krd.example', 'a@@ukh.edu.krd']) {
+      expect(universityEmailSchema.safeParse(email).success).toBe(false)
+    }
+  })
+
+  it('matches the server password limits, including non-ASCII passwords', () => {
+    const valid = (password: string) => registerSchema.safeParse({ displayName: 'A', password }).success
+    expect(valid('short')).toBe(false)
+    expect(valid('س'.repeat(128))).toBe(true)
+    expect(valid('x'.repeat(129))).toBe(false)
   })
 
   it('rejects out-of-range year and empty name or department', () => {

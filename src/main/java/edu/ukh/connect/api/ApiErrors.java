@@ -6,6 +6,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -49,6 +50,11 @@ class ApiErrors {
     @ExceptionHandler(BadCredentialsException.class)
     ProblemDetail credentials() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Invalid email or password.");
+    }
+
+    @ExceptionHandler(DisabledException.class)
+    ProblemDetail unverified(DisabledException error) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Verify your UKH email before signing in.");
     }
 
     @ExceptionHandler(SecurityException.class)

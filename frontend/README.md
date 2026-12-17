@@ -10,7 +10,8 @@ A student community and peer-learning web application prototype built for the **
 ## Features
 
 1. **Authentication & Student Profiles (`US-01`, `US-02`)**:
-   - Email/password registration, login, session persistence across page refreshes, and password reset.
+   - Registration requires a six-digit code sent to a university-issued `@ukh.edu.krd` address. A new student chooses a display name and password after verification. An existing unverified account also needs its current password.
+   - Login, session persistence across page refreshes, and password reset.
    - Student profile management: display name, department, academic year, courses, and interests (saved through the authenticated profile API).
    - Protected peer student profile views (`/profiles/:id`) accessible from club leadership, announcement authors, and authorized study-group views.
    - Privacy by design (`NFR-07`): student email addresses are strictly private to the account owner on `/account` and are omitted from public profile responses.

@@ -39,8 +39,10 @@ public class ApiSecurityConfiguration {
                         .csrfTokenRepository(csrfTokens)
                         .csrfTokenRequestHandler(requestHandler))
                 .authorizeHttpRequests(requests -> requests
-                        .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/auth/verification").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login",
+                                "/api/auth/verification/request", "/api/auth/verification/resend",
+                                "/api/auth/verification/verify", "/api/auth/verification/activate",
                                 "/api/auth/recovery", "/api/auth/reset").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(errors -> errors

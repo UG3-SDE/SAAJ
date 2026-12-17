@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Objects;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -32,6 +33,8 @@ final class AccountAuthenticationProvider implements AuthenticationProvider {
         User account;
         try {
             account = accounts.signIn(email, password);
+        } catch (AuthenticationService.VerificationRequired ex) {
+            throw new DisabledException(ex.getMessage());
         } catch (SecurityException ex) {
             throw new BadCredentialsException("Invalid email or password.");
         }

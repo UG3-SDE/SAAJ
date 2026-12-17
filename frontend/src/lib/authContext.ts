@@ -12,7 +12,8 @@ export interface AuthState {
   isAdmin: boolean
   refreshSession: () => Promise<void>
   login: (email: string, password: string) => Promise<SessionUser>
-  register: (displayName: string, email: string, password: string) => Promise<SessionUser>
+  register: (flowId: string, displayName: string, password: string) => Promise<SessionUser>
+  activate: (flowId: string, password: string) => Promise<SessionUser>
   logout: () => Promise<void>
   requestPasswordRecovery: (email: string) => Promise<void>
   resetPassword: (token: string, password: string) => Promise<void>
@@ -30,6 +31,7 @@ export const AuthContext = createContext<AuthState>({
   refreshSession: async () => {},
   login: noopAsync,
   register: noopAsync,
+  activate: noopAsync,
   logout: async () => {},
   requestPasswordRecovery: async () => {},
   resetPassword: async () => {},

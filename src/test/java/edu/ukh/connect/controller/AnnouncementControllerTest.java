@@ -6,6 +6,7 @@ import edu.ukh.connect.model.Student;
 import edu.ukh.connect.repository.AnnouncementRepository;
 import edu.ukh.connect.service.AdminService;
 import edu.ukh.connect.service.AuthenticationService;
+import edu.ukh.connect.service.VerifiedAccounts;
 import edu.ukh.connect.service.ClubService;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -271,7 +272,7 @@ class AnnouncementControllerTest extends DatabaseTest {
 
     private TestStudent registerStudent(String name) {
         String email = UUID.randomUUID() + "@ukh.edu.krd";
-        Student student = authenticationService.register(
+        Student student = VerifiedAccounts.register(authenticationService,
                 name, email, UUID.randomUUID().toString(), "Engineering", 2);
         return new TestStudent(student.getUserId(), email);
     }

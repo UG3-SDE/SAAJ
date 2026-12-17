@@ -3,25 +3,53 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Create an account &mdash; UKH Connect</title>
+    <title>Verify your email &mdash; UKH Connect</title>
     <link rel="stylesheet" th:href="@{/css/styles.css}">
 </head>
 <body>
 <div th:replace="~{fragments/layout :: header}"></div>
 <main class="container account-page">
-    <h1>Create a student account</h1>
+    <h1 th:switch="${step}">
+        <span th:case="'CODE'">Check your inbox</span>
+        <span th:case="'REGISTER'">Create a student account</span>
+        <span th:case="'EXISTING'">Confirm your password</span>
+        <span th:case="'LOGIN'">Account already verified</span>
+        <span th:case="*">Verify your UKH email</span>
+    </h1>
     <p class="alert alert-error" role="alert" th:if="${registrationError != null}"
        th:text="${registrationError}"></p>
-    <form class="stack-form" th:action="@{/register}" method="post">
+    <form th:if="${step == 'EMAIL'}" class="stack-form" th:action="@{/register}" method="post">
+        <div class="field">
+            <label for="email">UKH email</label>
+            <input id="email" name="email" type="email" autocomplete="email" maxlength="254"
+                   th:value="${email}" required aria-describedby="email-hint">
+            <span id="email-hint">Use your university address ending in @ukh.edu.krd.</span>
+        </div>
+        <button class="btn btn-primary" type="submit" name="action" value="request">Send code</button>
+    </form>
+    <form th:if="${step == 'CODE'}" class="stack-form" th:action="@{/register}" method="post">
+        <input type="hidden" name="flowId" th:value="${verification.flowId}">
+        <div class="field">
+            <label for="code">Six-digit verification code</label>
+            <p id="code-hint">Enter the latest code sent to <strong th:text="${verification.maskedEmail}"></strong>.
+                Codes expire after 10 minutes. Never share your code.</p>
+            <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code"
+                   pattern="[0-9]{6}" maxlength="6" required aria-describedby="code-hint">
+        </div>
+        <div class="action-row">
+            <button class="btn btn-primary" type="submit" name="action" value="verify">Verify code</button>
+            <button id="resend" class="btn btn-secondary" type="submit" name="action" value="resend"
+                    formnovalidate th:attr="data-wait=${verification.resendSeconds}">Resend code</button>
+        </div>
+        <noscript>You can request another code after one minute.</noscript>
+    </form>
+    <form th:if="${step == 'REGISTER'}" class="stack-form" th:action="@{/register}" method="post">
+        <input type="hidden" name="flowId" th:value="${verification.flowId}">
+        <p>Verified <strong th:text="${verification.maskedEmail}"></strong>. Finish creating your profile.</p>
         <div class="field">
             <label for="displayName">Display name</label>
             <input id="displayName" name="displayName" type="text" autocomplete="name"
                    th:value="${displayName}" required>
-        </div>
-        <div class="field">
-            <label for="email">Email</label>
-            <input id="email" name="email" type="email" autocomplete="username" maxlength="254"
-                   th:value="${email}" required>
         </div>
         <div class="field">
             <label for="password">Password (at least 8 characters)</label>
@@ -36,12 +64,37 @@
             <label for="yearOfStudy">Year of study</label>
             <input id="yearOfStudy" name="yearOfStudy" type="number" min="1" th:value="${yearOfStudy}" required>
         </div>
-        <div class="action-row">
-            <button class="btn btn-primary" type="submit">Create account</button>
-            <a th:href="@{/login}">Sign in</a>
-        </div>
+        <button class="btn btn-primary" type="submit" name="action" value="register">Create account</button>
     </form>
+    <form th:if="${step == 'EXISTING'}" class="stack-form" th:action="@{/register}" method="post">
+        <input type="hidden" name="flowId" th:value="${verification.flowId}">
+        <p>Enter the current password for your account at <strong th:text="${verification.maskedEmail}"></strong>
+            to finish verification.</p>
+        <div class="field">
+            <label for="currentPassword">Current password</label>
+            <input id="currentPassword" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <button class="btn btn-primary" type="submit" name="action" value="activate">Verify and sign in</button>
+        <p>If you don’t know the current password, contact the UKH Connect team for help verifying your account.</p>
+    </form>
+    <p th:if="${step == 'LOGIN'}">This address is already registered. Sign in with your existing password.</p>
+    <p class="action-row">
+        <a th:if="${step != 'EMAIL'}" th:href="@{/register(change=true)}">Change email</a>
+        <a th:href="@{/login}">Sign in</a>
+        <a th:if="${step == 'LOGIN'}" th:href="@{/forgot-password}">Forgot password?</a>
+    </p>
 </main>
 <div th:replace="~{fragments/layout :: footer}"></div>
+<script th:if="${step == 'CODE'}">
+    const button = document.getElementById('resend');
+    const availableAt = Date.now() + Number(button.dataset.wait) * 1000;
+    function updateResend() {
+        const seconds = Math.ceil((availableAt - Date.now()) / 1000);
+        button.disabled = seconds > 0;
+        button.textContent = seconds > 0 ? 'Resend in ' + seconds + 's' : 'Resend code';
+        if (seconds > 0) setTimeout(updateResend, 1000);
+    }
+    updateResend();
+</script>
 </body>
 </html>

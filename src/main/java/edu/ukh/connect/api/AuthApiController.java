@@ -6,7 +6,9 @@ import edu.ukh.connect.model.User;
 import edu.ukh.connect.repository.UserRepository;
 import edu.ukh.connect.security.AuthenticatedAccountResolver;
 import edu.ukh.connect.service.AdminService;
-import edu.ukh.connect.service.AuthenticationService;
+import edu.ukh.connect.security.AuthenticationLimits;
+import edu.ukh.connect.service.EmailVerificationService;
+import edu.ukh.connect.service.EmailVerificationService.Status;
 import edu.ukh.connect.service.ClubService;
 import edu.ukh.connect.service.PasswordRecoveryService;
 import edu.ukh.connect.service.StudentService;
@@ -37,7 +39,11 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api")
 public class AuthApiController {
-    public record Register(String email, String password, String displayName, String department, Integer yearOfStudy) {}
+    public record Register(String flowId, String password, String displayName, String department, Integer yearOfStudy,
+                           String email) {}
+    public record Flow(String flowId) {}
+    public record Verification(String flowId, String code) {}
+    public record Activation(String flowId, String password) {}
     public record Login(String email, String password) {}
     public record Recovery(String email) {}
     public record Reset(String token, String password) {}
@@ -48,7 +54,7 @@ public class AuthApiController {
     public record PrivateProfile(PublicProfileView profile, String email) {}
     public record Session(String id, String displayName, boolean admin, boolean leader) {}
 
-    private final AuthenticationService authenticationService;
+    private final EmailVerificationService verification;
     private final PasswordRecoveryService recoveryService;
     private final StudentService studentService;
     private final AuthenticatedAccountResolver accounts;
@@ -61,7 +67,7 @@ public class AuthApiController {
     private final SecurityContextRepository contexts;
     private final HttpSessionCsrfTokenRepository csrfTokens;
 
-    public AuthApiController(AuthenticationService authenticationService,
+    public AuthApiController(EmailVerificationService verification,
             PasswordRecoveryService recoveryService,
             StudentService studentService,
             AuthenticatedAccountResolver accounts,
@@ -73,7 +79,7 @@ public class AuthApiController {
             AuthenticationLimits limits,
             SecurityContextRepository contexts,
             HttpSessionCsrfTokenRepository csrfTokens) {
-        this.authenticationService = authenticationService;
+        this.verification = verification;
         this.recoveryService = recoveryService;
         this.studentService = studentService;
         this.accounts = accounts;
@@ -92,28 +98,54 @@ public class AuthApiController {
         return token;
     }
 
+    @GetMapping("/auth/verification")
+    public Status verification(HttpServletRequest request) {
+        return verification.status(request);
+    }
+
+    @PostMapping("/auth/verification/request")
+    public Status requestVerification(@RequestBody Recovery input, HttpServletRequest request) {
+        return verification.requestCode(input.email(), request);
+    }
+
+    @PostMapping("/auth/verification/resend")
+    public Status resend(@RequestBody Flow input, HttpServletRequest request) {
+        return verification.resend(input.flowId(), request);
+    }
+
+    @PostMapping("/auth/verification/verify")
+    public Status checkCode(@RequestBody Verification input, HttpServletRequest request) {
+        return verification.verify(input.code(), input.flowId(), request);
+    }
+
+    @PostMapping("/auth/verification/activate")
+    public Session activate(@RequestBody Activation input, HttpServletRequest request, HttpServletResponse response) {
+        String email = verification.activate(input.password(), input.flowId(), request);
+        return signIn(email, input.password(), request, response);
+    }
+
     @PostMapping("/auth/register")
     @ResponseStatus(HttpStatus.CREATED)
-    public void register(@RequestBody Register input, HttpServletRequest request) {
+    public Session register(@RequestBody Register input, HttpServletRequest request, HttpServletResponse response) {
         limit(request, "registration", 8);
+        if (input.email() != null) {
+            throw new IllegalArgumentException("Use the verified address. Please restart registration.");
+        }
         String department = (input.department() == null || input.department().isBlank())
                 ? "Undeclared" : input.department().trim();
         Integer year = input.yearOfStudy() == null ? 1 : input.yearOfStudy();
-        try {
-            authenticationService.register(input.displayName(), input.email(), input.password(), department, year);
-        } catch (IllegalArgumentException e) {
-            if ("That email is already registered.".equals(e.getMessage())) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "An account already uses this email.");
-            }
-            throw e;
-        }
+        String email = verification.register(input.displayName(), input.password(), department, year,
+                input.flowId(), request);
+        return signIn(email, input.password(), request, response);
     }
 
     @PostMapping("/auth/login")
     public Session login(@RequestBody Login input, HttpServletRequest request, HttpServletResponse response) {
         limit(request, "login", 12);
-        String email = input.email() == null ? "" : input.email();
-        String password = input.password() == null ? "" : input.password();
+        return signIn(input.email() == null ? "" : input.email(), input.password(), request, response);
+    }
+
+    private Session signIn(String email, String password, HttpServletRequest request, HttpServletResponse response) {
         Authentication authenticated = authenticationManager.authenticate(
                 UsernamePasswordAuthenticationToken.unauthenticated(email, password));
         User user = accounts.resolveAccount(authenticated)
